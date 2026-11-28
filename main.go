@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.42.0"
+const Version = "0.43.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -243,6 +243,7 @@ type options struct {
 	copyStatement   *string
 	copyToken       *string
 	copySignOff     *string // round 66, N48
+	copyAnchor      *string // round 67, N53
 	showKeys        *bool   // round 66, N49
 	signals         *string
 	signalsAfter    *string
@@ -300,6 +301,7 @@ func defineFlags(fs *flag.FlagSet) options {
 		signOffHistory:    fs.String("signoff-history", "", "a JSON list of an account's sign-offs, oldest first: every sign-off and link must verify, in one account; runs alone with no record"),
 		copyStatement:     fs.String("copy-statement", "", "with --copy-token, the X-Verdifax-Hosted-Copy-Statement header a hosted copy of a hardware-attested record was served with: its signature must verify with the copy-statement key this verifier pins, within that key's period, it must keep a copy under that token, the record's SHA-256 and run must be the ones it states, and the record must be of the kind it names (a receipt or a bundle)"),
 		copySignOff:       fs.String("copy-signoff", "", "with --copy-statement, the sign-off file served at the same link (signoff.json): its SHA-256 must be the one the statement names, or verification fails; when the statement names one and this is not given, --strict-signoff fails the record and without it the report says the file was not checked"),
+		copyAnchor:        fs.String("copy-anchor", "", "with --copy-statement, the X-Verdifax-Hosted-Copy-Anchor header served beside it: the statement's own public-log entry, which must verify offline, name the statement's SHA-256 and be signed by the same copy-statement key; the key's period is judged by that entry's log time. Required for every statement except the 132 served before statements were logged"),
 		copyToken:         fs.String("copy-token", "", "with --copy-statement, the token of the public link the record was fetched from (the part after /public/runs/)"),
 		strictHardware:    fs.Bool("strict-hardware", false, "fail a hardware-attested record whose AMD SEV-SNP report has debug on (the host could read the machine's memory) or whose launch measurement is not guest firmware Verdifax pins; without this flag both are stated on the record's hardware line and do not fail it"),
 		strictSignOff:     fs.Bool("strict-signoff", false, "fail (exit 1) a record whose rule requires a person's sign-off when no sign-offs are given; without this flag such a record, if every other check passes, reads ANCHORED, SIGN-OFF NOT SHOWN and exits 4"),
@@ -349,6 +351,10 @@ func main() {
 	}
 	if (*o.signalsAfter != "" || *o.ownerRequestKey != "" || *o.signalsPolicy != "" || flagSet("feed-head-max-age")) && *o.signals == "" {
 		fmt.Fprintln(os.Stderr, "verdifax-verify: --signals-after, --owner-request-key, --signals-policy and --feed-head-max-age apply only with --signals")
+		os.Exit(2)
+	}
+	if *o.copyAnchor != "" && *o.copyStatement == "" {
+		fmt.Fprintln(os.Stderr, "verdifax-verify: --copy-anchor applies only with --copy-statement")
 		os.Exit(2)
 	}
 	if *o.copySignOff != "" && *o.copyStatement == "" {
@@ -479,7 +485,7 @@ func main() {
 		}
 		applyReceiptSignOffFlags(rr, doc, *o.signOff, *o.approverKey, *o.signOffHistory)
 		if *o.copyStatement != "" {
-			rr.CopyStatement = checkCopyStatement(*o.copyStatement, *o.copyToken, data, readCopySignOff(*o.copySignOff, false), copyStatementKeys)
+			rr.CopyStatement = checkCopyStatement(*o.copyStatement, *o.copyAnchor, *o.copyToken, data, readCopySignOff(*o.copySignOff, false), copyStatementKeys)
 			if !rr.CopyStatement.OK {
 				rr.VerdictTier, rr.AllPassed, rr.Reason = "FAILED", false, rr.CopyStatement.Reason
 			}
@@ -559,7 +565,7 @@ func main() {
 	}
 
 	if *o.copyStatement != "" {
-		report.CopyStatement = checkCopyStatement(*o.copyStatement, *o.copyToken, data, readCopySignOff(*o.copySignOff, *o.strictSignOff), copyStatementKeys)
+		report.CopyStatement = checkCopyStatement(*o.copyStatement, *o.copyAnchor, *o.copyToken, data, readCopySignOff(*o.copySignOff, *o.strictSignOff), copyStatementKeys)
 		if !report.CopyStatement.OK {
 			report.AllPassed, report.VerdictTier, report.RecordCoverage = false, "FAILED", "failed"
 		}
@@ -966,7 +972,7 @@ const (
 var flagInputKinds = map[string]string{
 	"json": inputBoth, "version": inputBoth, "log-keys": inputBoth, "allow-unanchored": inputBoth,
 	"tamper-test": inputBoth, "recompute-hashes": inputBoth,
-	"strict": inputBundle, "allow-partial": inputBundle, "policy": inputBoth, "policy-history": inputBoth, "account-policy": inputBoth, "aivp-trace": inputBoth, "aivp-traces": inputBoth, "account-policy-history": inputBoth, "signoff": inputBoth, "approver-key": inputBoth, "signoff-history": inputBoth, "strict-signoff": inputBundle, "strict-hardware": inputBundle, "copy-statement": inputBoth, "copy-token": inputBoth, "copy-signoff": inputBoth, "keys": inputBoth, "signals": inputBoth, "signals-after": inputBoth, "owner-request-key": inputBoth, "signals-policy": inputBoth, "signoff-head-max-age": inputBoth, "feed-head-max-age": inputBoth,
+	"strict": inputBundle, "allow-partial": inputBundle, "policy": inputBoth, "policy-history": inputBoth, "account-policy": inputBoth, "aivp-trace": inputBoth, "aivp-traces": inputBoth, "account-policy-history": inputBoth, "signoff": inputBoth, "approver-key": inputBoth, "signoff-history": inputBoth, "strict-signoff": inputBundle, "strict-hardware": inputBundle, "copy-statement": inputBoth, "copy-token": inputBoth, "copy-signoff": inputBoth, "copy-anchor": inputBoth, "keys": inputBoth, "signals": inputBoth, "signals-after": inputBoth, "owner-request-key": inputBoth, "signals-policy": inputBoth, "signoff-head-max-age": inputBoth, "feed-head-max-age": inputBoth,
 	"response-times": inputBoth, "target": inputBoth, "from": inputBoth, "to": inputBoth, "summary": inputBoth, "summary-head": inputBoth, "signer-key": inputBoth, "request": inputBoth, "job": inputBoth, "show-evidence-summary": inputBundle,
 	"self-hosted-receipt": inputReceipt,
 }

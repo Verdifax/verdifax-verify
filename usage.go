@@ -96,6 +96,12 @@ FLAGS
                           within its period, and it must keep a copy of
                           this record's bytes, run and kind under that
                           token
+  -copy-anchor VALUE      with -copy-statement, the X-Verdifax-Hosted-Copy-
+                          Anchor header served beside it: the statement's
+                          own public-log entry, which must verify offline
+                          and be signed by the same key; the key's period
+                          is judged by its log time. Required except for
+                          the 132 statements served before logging began
   -copy-token TOKEN       with -copy-statement, the token of the public
                           link the record was fetched from
   -copy-signoff FILE      with -copy-statement, the sign-off file served

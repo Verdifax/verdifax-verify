@@ -688,12 +688,14 @@ are never signed by the same key.
 **The copy-statement key** is not a log-signing key. The hardware-attested
 machine also holds a copy-statement key in AWS KMS (fingerprint
 93a6eb8d...), used only to sign the statements that bind a hosted copy to
-its link. It signs no public-log entry and no record. It is an
-ECC_NIST_P256 key in AWS Key Management Service (us-east-2) whose private
+its link and to log each of them on the public log. It signs no record,
+and its only public-log entries are those that log its own statements.
+It is an ECC_NIST_P256 key in AWS Key Management Service (us-east-2) whose private
 half never leaves KMS; the machine signs with it through its own role.
-Accepted only for statements stated from 2026-11-26T20:42:42Z, the moment
-KMS created it (since v0.42.0; the time checked is the statement's own
-signed time), and in use by 2026-11-27. The verifier pins it in
+Accepted only for statements logged from 2026-11-26T20:42:42Z, the moment
+KMS created it, judged by the public log's time for each statement's own
+entry, which the key's holder does not write (since v0.43.0; v0.42.0 judged
+the time the statement states). In use by 2026-11-27. The verifier pins it in
 `copystatement.go`.
 
     fingerprint 93a6eb8db2b50f62c462cc92e588e9f3bd98668c81e8cffad4f7dd4f4c2afe7e
@@ -950,12 +952,20 @@ the header `X-Verdifax-Hosted-Copy-Statement`:
 curl -s -D headers.txt -o bundle.json https://api.verdifax.com/public/runs/TOKEN/bundle.json
 curl -s -o signoff.json https://api.verdifax.com/public/runs/TOKEN/signoff.json
 STATEMENT=$(grep -i '^x-verdifax-hosted-copy-statement:' headers.txt | cut -d' ' -f2 | tr -d '\r')
-verdifax-verify --copy-statement "$STATEMENT" --copy-token TOKEN --copy-signoff signoff.json bundle.json
+ANCHOR=$(grep -i '^x-verdifax-hosted-copy-anchor:' headers.txt | cut -d' ' -f2 | tr -d '\r')
+verdifax-verify --copy-statement "$STATEMENT" --copy-anchor "$ANCHOR" --copy-token TOKEN --copy-signoff signoff.json bundle.json
 ```
 
 - **Signature:** the statement must be signed by the copy-statement key
-  ([Log-signing keys](#log-signing-keys) lists it), stated within the key's
-  period.
+  ([Log-signing keys](#log-signing-keys) lists it).
+- **Public-log entry:** the statement's own entry on the public log, served
+  in `X-Verdifax-Hosted-Copy-Anchor` and passed with `--copy-anchor`, must
+  verify offline, name the statement's SHA-256 and be signed by the same
+  key. The key's period is judged by that entry's log time, so a statement
+  signed after the key was retired cannot be dated inside its period (since
+  v0.43.0). Only the 132 statements the hosted service served before
+  statements were logged, on November 28, 2026, are accepted without an
+  entry, by their SHA-256 pinned in `copyanchor.go`.
 - **Link:** the statement must keep a copy under that token, not withdraw one.
 - **Record:** the file's SHA-256, run and kind (a receipt or a bundle, read
   from the record) must be the ones the statement names.

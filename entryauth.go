@@ -433,6 +433,6 @@ func printLogKeys(w io.Writer) {
 	sort.Strings(cfps)
 	for _, fp := range cfps {
 		k := copyStatementKeys[fp]
-		fmt.Fprintf(w, "%s  %s  %s, by the signed time of each statement  custody: %s; purpose: %s; first use: %s\n", fp, k.Name, copyKeyPeriod(k), k.Custody, k.Purpose, k.FirstUse)
+		fmt.Fprintf(w, "%s  %s  %s, by the public-log time of the entry of each statement  custody: %s; purpose: %s; first use: %s\n", fp, k.Name, copyKeyPeriod(k), k.Custody, k.Purpose, k.FirstUse)
 	}
 }

@@ -37,19 +37,21 @@ import (
 // statement names one and no file is given, --strict-signoff fails the check
 // and without it the report says the file was not checked (round 66, N48).
 //
-// The key is accepted only for statements stated within its period, as a
-// log-signing key is for entries (round 66, N49), and it is listed with the
-// log-signing keys by --keys (and --log-keys).
+// The key is accepted only for statements its period covers, as a
+// log-signing key is for entries (round 66, N49), judged by the public log's
+// time for the statement's own entry (round 67, N53, copyanchor.go; read
+// with --copy-anchor), and it is listed with the log-signing keys by --keys
+// (and --log-keys).
 
 const copyStatementFormat = "verdifax.hosted-copy-statement.v1"
 
-// copyStatementKey is one pinned copy-statement key and the period, in the
-// statement's own signed time, in which its statements are accepted: from
-// NotBefore inclusive to NotAfter exclusive (0 means open-ended), the form a
-// log-signing key's period takes (round 66, N49). The time checked is the
-// statement's stated_at, which the key itself signs, so the period stops a
-// key from vouching for statements dated outside it; a statement carries no
-// third party's time.
+// copyStatementKey is one pinned copy-statement key and the period in which
+// its statements are accepted: from NotBefore inclusive to NotAfter exclusive
+// (0 means open-ended), the form a log-signing key's period takes (round 66,
+// N49). Round 67, N53: the time judged is the public log's time for the
+// statement's own entry, which the key's holder does not write; only a
+// statement served before statements were logged is judged by its stated_at
+// (copyanchor.go).
 type copyStatementKey struct {
 	Name      string // the name --keys lists it under
 	Label     string
@@ -83,7 +85,7 @@ var copyStatementKeys = map[string]copyStatementKey{
 		Name:      "Verdifax copy-statement key (hardware-attested machine, AWS KMS)",
 		Label:     "the hardware machine's copy-statement key",
 		Custody:   "AWS KMS us-east-2, ECC_NIST_P256; its private half never leaves KMS, and the hardware-attested machine signs with it through its own role",
-		Purpose:   "signs only the statements that bind a hosted copy to its link; it signs no public-log entry and no record",
+		Purpose:   "signs only the statements that bind a hosted copy to its link and the public-log entry that logs each of them; it signs no record and no other public-log entry",
 		FirstUse:  "in use by 2026-11-27, when the paid readiness run checked the statements of all 131 hosted copies",
 		NotBefore: copyStatementKeyCreatedUnix,
 		PEM: `-----BEGIN PUBLIC KEY-----
@@ -109,8 +111,15 @@ type CopyStatementCheck struct {
 	SignOffChecked bool   `json:"signoff_checked"`
 	Sequence       int64  `json:"sequence,omitempty"`
 	StatedAt       string `json:"stated_at,omitempty"`
-	Key            string `json:"key,omitempty"`
-	Reason         string `json:"reason,omitempty"`
+	// LoggedAt is the public log's time for the statement's entry and
+	// LogEntryID its entry number (round 67, N53); ServedBeforeLog marks a
+	// statement served before statements were logged, accepted only by its
+	// SHA-256 in copyStatementsBeforeLog.
+	LoggedAt        string `json:"logged_at,omitempty"`
+	LogEntryID      string `json:"log_entry_id,omitempty"`
+	ServedBeforeLog bool   `json:"served_before_log,omitempty"`
+	Key             string `json:"key,omitempty"`
+	Reason          string `json:"reason,omitempty"`
 }
 
 // copySignOff is the --copy-signoff input: the sign-off file's bytes, whether
@@ -136,7 +145,7 @@ type copyStatement struct {
 
 // checkCopyStatement checks a served statement header against the record's
 // bytes, the token of the link it was served at and the pinned keys.
-func checkCopyStatement(header, token string, record []byte, signoff copySignOff, keys map[string]copyStatementKey) *CopyStatementCheck {
+func checkCopyStatement(header, anchor, token string, record []byte, signoff copySignOff, keys map[string]copyStatementKey) *CopyStatementCheck {
 	c := &CopyStatementCheck{Performed: true, Token: token}
 	fail := func(reason string) *CopyStatementCheck {
 		c.Reason = reason
@@ -156,6 +165,7 @@ func checkCopyStatement(header, token string, record []byte, signoff copySignOff
 	}
 	digest := sha256.Sum256(raw)
 	var signer copyStatementKey
+	signerFP := ""
 	for fp, k := range keys {
 		block, _ := pem.Decode([]byte(k.PEM))
 		if block == nil {
@@ -167,7 +177,7 @@ func checkCopyStatement(header, token string, record []byte, signoff copySignOff
 			continue
 		}
 		if ecdsa.VerifyASN1(pub, digest[:], sig) {
-			c.Key, signer = k.Label+" ("+fp[:16]+"...)", k
+			c.Key, signer, signerFP = k.Label+" ("+fp[:16]+"...)", k, fp
 			break
 		}
 	}
@@ -195,8 +205,15 @@ func checkCopyStatement(header, token string, record []byte, signoff copySignOff
 	if timeErr != nil || s.Sequence <= 0 || s.Origin == "" {
 		return fail("the statement names no origin, sequence or time")
 	}
-	if !copyStatementKeyAcceptsAt(signer, stated.Unix()) {
-		return fail(fmt.Sprintf("the statement is stated %s, outside the period in which %s is accepted (%s)", s.StatedAt, signer.Label, copyKeyPeriod(signer)))
+	// Round 67, N53: the key's period is judged by a time its holder does
+	// not write, the public log's, read from the statement's own entry.
+	at, when, timeErr := copyStatementLogTime(raw, signerFP, anchor, stated)
+	if timeErr != nil {
+		return fail(timeErr.Error())
+	}
+	c.LoggedAt, c.LogEntryID, c.ServedBeforeLog = when.LoggedAt, when.LogEntryID, when.ServedBeforeLog
+	if !copyStatementKeyAcceptsAt(signer, at) {
+		return fail(fmt.Sprintf("the statement was %s, outside the period in which %s is accepted (%s)", when.describe(), signer.Label, copyKeyPeriod(signer)))
 	}
 	sum := sha256.Sum256(record)
 	if got := hex.EncodeToString(sum[:]); got != s.RecordSHA256 {

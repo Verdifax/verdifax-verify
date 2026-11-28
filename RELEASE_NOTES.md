@@ -2,6 +2,24 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.43.0 (November 28, 2026): hosted-copy statements judged by the public log's time
+
+- `--copy-anchor VALUE`, given with `--copy-statement`, takes the
+  `X-Verdifax-Hosted-Copy-Anchor` header served beside a hosted copy: the
+  statement's own entry on the public log. The entry must verify offline
+  (inclusion, checkpoint and the log's signed entry timestamp), name the
+  statement's SHA-256 and be signed by the same copy-statement key.
+- The copy-statement key's period is judged by that entry's log time, which
+  the key's holder does not write. v0.42.0 judged the time the statement
+  itself states, so a retired or leaked key could have dated a statement
+  inside its period.
+- A statement with no entry fails, except the 132 statements the hosted
+  service served before statements were logged (November 28, 2026), which
+  are accepted by their SHA-256, pinned in `copyanchor.go`.
+- `--keys` says each copy-statement key is accepted by the public-log time
+  of the entry of each statement.
+- No other check, exit code or verdict changed.
+
 ### v0.42.0 (November 28, 2026): hosted-copy sign-off files, kinds and one key list
 
 - `--copy-signoff FILE`, given with `--copy-statement`, checks the sign-off
