@@ -963,9 +963,10 @@ verdifax-verify --copy-statement "$STATEMENT" --copy-anchor "$ANCHOR" --copy-tok
   verify offline, name the statement's SHA-256 and be signed by the same
   key. The key's period is judged by that entry's log time, so a statement
   signed after the key was retired cannot be dated inside its period (since
-  v0.43.0). Only the 132 statements the hosted service served before
-  statements were logged, on November 28, 2026, are accepted without an
-  entry, by their SHA-256 pinned in `copyanchor.go`.
+  v0.43.0). Only the 279 statements the hosted service served before
+  statements were logged, on November 28, 2026, one for every copy it then
+  held, are accepted without an entry, by their SHA-256 pinned in
+  `copyanchor.go` (v0.43.0 pinned 132 of them; v0.43.1 pins all 279).
 - **Link:** the statement must keep a copy under that token, not withdraw one.
 - **Record:** the file's SHA-256, run and kind (a receipt or a bundle, read
   from the record) must be the ones the statement names.

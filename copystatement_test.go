@@ -263,11 +263,11 @@ func TestACopyStatementIsJudgedByItsPublicLogEntry(t *testing.T) {
 	}
 }
 
-// The 132 statements served before statements were logged are pinned by
-// their SHA-256 only; the list matches the record it was read into.
+// The 279 statements served before statements were logged, one for every
+// copy the hosted service then held, are pinned by their SHA-256 only.
 func TestTheStatementsServedBeforeLoggingArePinnedExactly(t *testing.T) {
-	if len(copyStatementsBeforeLog) != 132 {
-		t.Fatalf("%d statements pinned, want the 132 served on November 28, 2026", len(copyStatementsBeforeLog))
+	if len(copyStatementsBeforeLog) != 279 {
+		t.Fatalf("%d statements pinned, want the 279 served before logging on November 28, 2026", len(copyStatementsBeforeLog))
 	}
 	for d := range copyStatementsBeforeLog {
 		if len(d) != 64 || strings.ToLower(d) != d {

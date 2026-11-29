@@ -2,6 +2,17 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.43.1 (November 28, 2026): every statement served before logging is pinned
+
+- v0.43.0 pinned 132 statements as the ones the hosted service served before
+  statements were logged, read from the hardware demo links and run 284's
+  link. The hosted service then held 279 copies, so 147 statements it served
+  were not pinned, and a saved copy of one failed with no entry. v0.43.1 pins
+  all 279, read from the hosted service's backup restored to 21:01:30 UTC
+  on November 28, 2026, before the first logged statement.
+- The v0.43.0 note below said 132; the correct number is 279.
+- No other check, exit code or verdict changed.
+
 ### v0.43.0 (November 28, 2026): hosted-copy statements judged by the public log's time
 
 - `--copy-anchor VALUE`, given with `--copy-statement`, takes the

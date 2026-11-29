@@ -25,9 +25,11 @@ import (
 // log signs (the signed entry timestamp) and the key's holder does not
 // control, as a log-signing key's period is judged for its entries.
 //
-// The 132 statements the hosted service served before statements were
-// logged (read from it on November 28, 2026, the 131 hardware demo links and
-// run 284's link) are accepted without an entry, only by their SHA-256 below,
+// The 279 statements the hosted service served before statements were
+// logged, every copy it then held (read from its backup as it was at 21:01:30
+// UTC on November 28, 2026, before the first logged statement; v0.43.0
+// pinned only the 132 behind the hardware demo links and run 284's link), are
+// accepted without an entry, only by their SHA-256 below,
 // and their period is judged by their stated_at as before; no other
 // statement is accepted without its entry. A superseded statement saved
 // before the switch is not in this list.
@@ -117,10 +119,11 @@ func copyStatementLogTime(raw []byte, signerFP, anchor string, stated time.Time)
 // in copyStatementsBeforeLog; tests of the other checks replace it.
 var copyStatementServedBeforeLog = func(digest string) bool { return copyStatementsBeforeLog[digest] }
 
-// copyStatementsBeforeLog are the SHA-256 values of the statements the hosted
-// service served before statements were logged, read from its public links
-// on November 28, 2026: the hardware demo's 131 links and run 284's link. The
-// list never grows.
+// copyStatementsBeforeLog are the SHA-256 values of the 279 statements the
+// hosted service served before statements were logged, one for every copy it
+// then held: 132 read from its public links on November 28, 2026 (v0.43.0),
+// and the other 147 read from its backup as it was at 21:01:30 UTC that day
+// (v0.43.1). The list never grows again.
 var copyStatementsBeforeLog = map[string]bool{
 	"d648c6535153b18781c8f044f9dd15ecf71ca7ed87e96459d8accae4fdeb5ab6": true, // 73653fdb bundle, sequence 1316
 	"462dd97da69ad681afd01d364bbabf84570b17378643727b39fb2b296773d6dc": true, // 8736212a bundle, sequence 1317
@@ -254,4 +257,154 @@ var copyStatementsBeforeLog = map[string]bool{
 	"80f48555236cb576a3e0246242d48a74fcbe1b68485a4c75760885d4d0ce1f2c": true, // 6c11ec06 bundle, sequence 1458
 	"b71629b7e858ac581e3aa057094f4fe810397709aa058825b22dc1a391e0937c": true, // 4e5ff5b6 receipt, sequence 1460
 	"fe67199b24d10d39af661b3d5f2a2d89300999d31dbb030f90fea8b0ab55e815": true, // 52da731c bundle, sequence 1465
+	// Added in v0.43.1: the other 147 copies the hosted service then served,
+	// read from its backup as it was at 21:01:30 UTC, before the first logged
+	// statement.
+	"f60b960068cc0762d82db97edb059d156f1530ef61e11618297b424fe525fbb9": true, // 86f6d495 bundle, sequence 1185
+	"ded0ef74f26abf43b8e69bc0feff3dc6bb51f6cd2b8f28d6b3b447009a859937": true, // fdca58a2 bundle, sequence 1186
+	"e3ea33f77fa936e5af32ff8efafc65aeaa30feb42141537693adb89874ab7a1d": true, // 2ffb0053 bundle, sequence 1187
+	"ad7b64b0e2873a16453a1b968155f6309e78fc018671d9d2d56865fe8ee357b3": true, // 17a9a3a0 bundle, sequence 1188
+	"cef0deb1a702f825e1abff8bff3f68840b34aed15ba758de8b2966db547ef8fe": true, // 118c8603 bundle, sequence 1189
+	"fd293fa53af8b95298aec7efc13eee74837fc4b79059330b3157f1fbcdca18f2": true, // 87b7b73a bundle, sequence 1190
+	"7eb36188d786ef0b3e0ef396cbb634760ae15cc9e328ebbf9045c353172e27f8": true, // 9069f7f9 bundle, sequence 1191
+	"9b70884623d942f8dbeaaf7006df0c462839b3119dbc8198c8e6168a8d545fc1": true, // 2c4f2928 bundle, sequence 1192
+	"539b5b178379a191e840b1de2055f72fa6561b54a0efcb1c872b825f2f0442ff": true, // d14fa88e bundle, sequence 1193
+	"3ad8296cf1944c6798fffd6294f235e59fc444380c10d2b6dd310a7c6fe7f83d": true, // a91cc062 bundle, sequence 1194
+	"86fea2080272b30f4f8f977199a95bc5fbeff45347dcaee8c8936fcc1d9e71fc": true, // 037f3b66 bundle, sequence 1195
+	"bd4ae3071a29eb9ea7ca3e0e115b9ab0bc2afdf91707bda6965c841aee0e50a1": true, // 5fe6004d bundle, sequence 1196
+	"33313754f55177fe9905bfd896d0f6919583ed5e5413661af158c92298569861": true, // 4a5c3e6b bundle, sequence 1197
+	"713e8dd629cdaeffca2bd268be59cc06bc0cebbeb5a4ab2d26872a90e82b8177": true, // fc1adc64 bundle, sequence 1198
+	"85af5132079a227f5343f500f6e5004d46111f6c8c745b748bc543d77a5f1f38": true, // 5e405108 bundle, sequence 1199
+	"5780af30d79a346848bbba61c511610695dcbf462edec81bc9124a781cadc119": true, // b0f29968 bundle, sequence 1200
+	"e2b5fda75c33abc1d9f27950c29bc2b93d3fac4824c8f8fed714efa110e2281d": true, // 5f6b4c2a bundle, sequence 1201
+	"1f80920e1d4b6e72e5eb53847bc3143c4ccc477d2bb6c6a7892f2e5f8445676b": true, // 3727f452 bundle, sequence 1202
+	"0287141f9ba8924be175f7ab4c537d22ba3121416c8dc122fcbaf75c1baba735": true, // 3d62eec5 bundle, sequence 1203
+	"99e457d8fce11a62b60aabd3d3db15a61912e08f2dcb4f65db7170a93ff704ec": true, // 32c5b920 bundle, sequence 1204
+	"d26013c463544c1980d9c60481d5657ec32b7eb1eb0a2ccb5b1dac44eab9f95b": true, // 67614af6 bundle, sequence 1205
+	"bae65af46c23ac5f58281b22bc4a4a0fea3494f58c414f41e21be6cb0b0b2318": true, // 70d05973 bundle, sequence 1206
+	"93e2a5736b1b1a4aa1b2fac79f45454ee67df7dfc5441cd9f7f432b807aefabf": true, // 349e6e49 bundle, sequence 1207
+	"3c6d2f1e0059edf25d2a11195abf95322f7d7af6d4c52c7df66c737b9bd7e97f": true, // 0bba20bf bundle, sequence 1208
+	"e3092eaac6ef90da524ef8003493c6d98b15a77a252b2889e0f50d7a670ebc11": true, // 864cc687 bundle, sequence 1209
+	"a998a64411d3607c91841b15801fbe993162f7c87b1c843a881cb255a8a23a5d": true, // e6359e7e bundle, sequence 1210
+	"5423fb26852d0d1215bd28920a99ab8434d0ab2a3aaa1ee186ea2a06e09ca4d4": true, // 1c8f5019 bundle, sequence 1211
+	"3d4fe0474db8c306e1dbfcd6a13ad57d3faf4bf46ccfd3198f1ce20c5cdee816": true, // 5ecc3428 bundle, sequence 1212
+	"a21b05c1a9f5c1e989cc73761e79cc02ae5f12a75b318a8dffcff1a6ecdfedd7": true, // 6d46de7c bundle, sequence 1213
+	"edb3621dc788df90897615f7285cb1c222c5793c1c615642929e2c5c926d9f0f": true, // aa542963 bundle, sequence 1214
+	"41ce09c2455c2ed86082a40e07ea954a148840420f9ef510cebe5c600fdd9d64": true, // 876def1c bundle, sequence 1215
+	"865f0a87783156cc8dddd46e514cb8abd48f1a5187304597522f355e1606ce40": true, // 46cf3fc4 bundle, sequence 1216
+	"402e8349a510cac05f69baddd436382be93065364fa043c8e3814c31b6f4bc2b": true, // e6774085 bundle, sequence 1217
+	"717635cb4ddf78ee7086b9942ae5a04287933609853f7d3e68c3870a19b26aa3": true, // 4265e145 bundle, sequence 1218
+	"92cfccf38cfcd3b39d3b028a5576d929941b2d0c5e6f30ed09964dd252ddbccb": true, // 9acaa58c bundle, sequence 1219
+	"857b70da672f824eb6608a30230f64d7e657ab3c263a2cb08a23a7394887d99c": true, // 8a5bebd9 bundle, sequence 1220
+	"9385602a700c0253571bf46692ef77bbb43d340872caee52cd7b6b8c6d2a2221": true, // edc64c80 bundle, sequence 1221
+	"d4b203bfb1546a323f42a6678851fa284527575b5872704f41ab9c2cc7883254": true, // 247e1cfa bundle, sequence 1222
+	"3ce8c70e7322fa9445c7ca2ad2e46caf31f3e9ae38f9ee8024d325587e9664d3": true, // 8bcabc78 bundle, sequence 1223
+	"1f507bf126b1876c27c3d4e9133e7294cb732644c7d2cefa745805d8cf77d88d": true, // f3cc7d3f bundle, sequence 1224
+	"c72263e680b70d2ef3efe0910cbca5e00062902350917da69b6df59a6c00a2ef": true, // 7876c2de bundle, sequence 1225
+	"2275ac4cfd775d5310d990a56d0d5684e90d625a3a877c5da88437bb250f6b9e": true, // d972e3c8 bundle, sequence 1226
+	"e1e78953b218a6a63528400d0c85f898adc7ada605712529b415fd1cf90aaff0": true, // 8a6178a5 bundle, sequence 1227
+	"d987beb504f2b8bd155a309e4ffb582be455cc4f37e5e6ad939bbb44a2aaf69d": true, // 5dc176b3 bundle, sequence 1228
+	"fa03f1a81b66690fa87aa56b2236d5025d3325c0d0b8392b86c8290a5c461ba7": true, // 4d40e149 bundle, sequence 1229
+	"ef8397bfc8f9bde2f9ba404d1212ee6e6b5d4ae16316a9f1b4b7d159e0f114c3": true, // c0e84cfc bundle, sequence 1230
+	"eb1553d274c7e9ab1cc2f9582d5599e6d3b3384392d4b2278d90ff04a506c400": true, // 5dc5c85f bundle, sequence 1231
+	"acbdcaaa88f950ad89da68427f6a3c76cd54a1e6f6595fc13b247d391d91e135": true, // 2fba902c bundle, sequence 1232
+	"95aa04c2f39141e38f2d422dfa512ff38b4660ae1dfcaa2a4d951f0fe4b8c85f": true, // c3653fbf bundle, sequence 1233
+	"fb3249cf49d7eb54b4688a802cae82e74823930a85898a89bf02a9c3e1ce6183": true, // 6158d0e9 bundle, sequence 1234
+	"4327459383e25333aac8fee0ae7f3e6c3c19b3f0ac079055e041f3b38c628903": true, // 2317249b bundle, sequence 1235
+	"224d6c542e8731ad23d1305e3f94dc4054490c77e7ae195acd62fb85a3665610": true, // c90353cc bundle, sequence 1236
+	"c426cbfb2cbf1005995ffda3a37f034f23a7b0c21a3971ec56b91f1f51dc28af": true, // d59ba0d6 bundle, sequence 1237
+	"5d89b23168c0501be879d6e5a45424ae609af2a37bbe189d8112b2091116189a": true, // 658b3ae2 bundle, sequence 1238
+	"857ae2b413d9f36c21e8cc27c519ce3033fb3d37ba070c19124554482418c3fd": true, // eb7eb3fc bundle, sequence 1239
+	"a2bffcf60f9b4d90d1f05bcd7d3b341a1684014c49bc27352f3816f91fc6e761": true, // 062f3aa2 bundle, sequence 1240
+	"d96887c0b94cca5bc1a2476803f0fa46df334a57b21d76c98bdb108e629d7325": true, // 43da1d25 bundle, sequence 1241
+	"0cf67756c0469897a642464800488e6f013300ee650de7f55199c1b33a821657": true, // ad5df55d bundle, sequence 1242
+	"3e606e79fb86edb39a176a89200f2143feb0d86c67692cd2836bbc410071cd31": true, // 04eca6cd bundle, sequence 1243
+	"fafde23a13f81ff219d1bc3b9b3a252341b9af51b706d813a4eb6a87a3136b2b": true, // 18b312d5 bundle, sequence 1244
+	"a517d854ecafb6434e07014e812c260792f848b8bbcef165b6950dab9f0a5638": true, // 92a3385e bundle, sequence 1245
+	"38fed48618e928594fdc6a727e3baca8927ac23c2d390ab1de86e6dd070a6120": true, // 4d1d9ce9 bundle, sequence 1246
+	"8813ae310b03356eac0355f50f9912fc958e9a99809d2e084768af612ba8ad1b": true, // f93b4edc bundle, sequence 1247
+	"904783ce279366049c399a191aaf6b454af0918c5de6b69657a79ff0d4fd66ec": true, // 13b0d3ad bundle, sequence 1248
+	"5a53908f2d0c8d959a66416e68ff82e6a1c119466b61febe2a2f2633762576dd": true, // 0d73fa8a bundle, sequence 1249
+	"2e3a42d2e6c7deeed301d873f3d43d66480992fee171e577f0aab52ef8db5006": true, // c70ec425 bundle, sequence 1250
+	"8552c82cdd2fc9a12f36ee484c075be4ad9b1e17a3d264395313fe698d3f62f6": true, // e0246ece bundle, sequence 1251
+	"194476cf5366ec1ab57e785da463207468c70dff87e94ad8deac6f38a59d2a36": true, // a9c251e4 bundle, sequence 1252
+	"5cc362ee0059c9b2a36754f9aa0db9213f4634baf202d3712c8d93212ee9fa87": true, // 5e157e3f bundle, sequence 1253
+	"086343619ef36bf5c0ccd1261b2491224a6b323f27885790c5a3f38eadb0bf97": true, // 7de992ea bundle, sequence 1254
+	"895e272d50d6fc1872ce4b4536bc3167b2b46c4a362d02a90a8f98d72d76e21f": true, // dbaf48b3 bundle, sequence 1255
+	"3643049ca600e369ffc490026b61144b45b5b0bf43dc4d790ca74fa959b30f38": true, // fd7824b1 bundle, sequence 1256
+	"c2ec35a6e1158a2ac52410f0ad555f19af7759704af3d8d7ef5ed41e6e9e2ec2": true, // be4e9905 bundle, sequence 1257
+	"b21dd30bd7b7e96be8e852a9f105fb57aec41b547e8df44b6e154d0aed46bf82": true, // 84c43e64 bundle, sequence 1258
+	"6fffd3f77a57d111d899042c2b8ec1fa2e2cbea206962ce58dfcae524dd52a29": true, // 81ce8b88 bundle, sequence 1259
+	"18f9b8c26e89fe4d485b2828c307dcf96465dec2e4388ec1c110aeb78b4385fd": true, // 3a5de45d bundle, sequence 1260
+	"b70f53f5ba700250e871bb5d4ea8645a0c3e0c8f11b3b90f80f1c6e20502cfb6": true, // bb26463d bundle, sequence 1261
+	"0760b7783aab298e914e5ce24f65e37ebd082c86ebca259de82c81bed5b09198": true, // 5e486b91 bundle, sequence 1262
+	"94bcde80b6ccfe7e87b77a0aecaf3ee17fc9e84e034fe39d09d0f5e89d1a7b47": true, // b65c38e8 bundle, sequence 1263
+	"c8a35fb4424e52aeb10485c72b89564f463e0a4e8b73e3b8ebd644b89ae1cd3e": true, // 251865e1 bundle, sequence 1264
+	"2c7127620bed925a857cb09b6a32d7c9b59d5e5f6900e3e81c72c8feacfe5b9d": true, // 5b513ac7 bundle, sequence 1265
+	"989c0b5c7a1e9e188c92c23c306df2f889819a2062eb1c762377e19fdb29d98c": true, // b63bb259 bundle, sequence 1266
+	"fbe41e785a4236e46f6ea093c0ca503bb9a34611d823acc8f4b3eed47762fbfc": true, // 87a84fb5 bundle, sequence 1267
+	"a54bf5bb5367d49dbe8e5c24e97cfa40c64569ce58eb1bb537cd4009793a15c1": true, // 80ee58fa bundle, sequence 1268
+	"f0d820bacdf0777b311788964cd3a769650751c862bed59dd837ed1ecd8df6e3": true, // a79e8713 bundle, sequence 1269
+	"81b3d5ab265977f4a56e1564d1bb5d073cc15a281d9e5023077a7c16e7757745": true, // e9fe91de bundle, sequence 1270
+	"119b0a1e290f711cf93f27095c9e2cbf3acdea6f60e11b616a3f1a58b2888c7e": true, // 91761933 bundle, sequence 1271
+	"37e735d2c06a2b4407057ee7b018be348d70354196472950be190b634f329d1c": true, // 30314454 bundle, sequence 1272
+	"81888ff171c09f8a414ac1d56aa673982d8d1bddd61137138eddb6ab09dfe3e3": true, // 979bc613 bundle, sequence 1273
+	"d8948bc75a67ba2fbf66319ed1fe4aba57f8a3ad5c9b1ebc376502355291ad46": true, // c6a08868 bundle, sequence 1274
+	"8ded5146d9c53aabe28e41d877b70c322536e04ac43fc33408c0cf791ef8f028": true, // c614d503 bundle, sequence 1275
+	"44a568f558e4e9efbe3a3e642044775d806aa5efef9c1181b68abdbbf9478d8b": true, // cc4b5869 receipt, sequence 1276
+	"01a65e7d77ca0e318f37b1b5630762f147cd5fdc8b513c9bc6ecf72578633c02": true, // 0ccc6f0e receipt, sequence 1277
+	"63a6ea594261982e7e196183f96bf9586dd7679136e66a61d06974301ba7b744": true, // bb53dfe5 bundle, sequence 1278
+	"559935ca2c5afa461347c3c2c419d0809f306e3c8b32b947a208a9c2d4204f1e": true, // c25776af bundle, sequence 1279
+	"49cbfaa7c2885a0c3152e005e35e173ecbc3e40154ab69b824411fc2405d2d9e": true, // cf6d18f4 bundle, sequence 1280
+	"181f7254bbcfd494dc3e405b5ef3a40befae699d478ebe809163a73f818d7a61": true, // 61ef6b75 bundle, sequence 1281
+	"ed03336567dd22d100ff20ef6ce7c0c582bfc1621a0a7fef8307450da550f7fd": true, // ca4951d3 bundle, sequence 1282
+	"9b46543f9708f2ff7a01ee76a57a2cf1e3b812f37fd22591dfe10c678cdd404b": true, // 04e4a33f bundle, sequence 1283
+	"7d4ab630bbace311dd17855e486d2d116f3309e76181cfe9ec8f8ca801a1656c": true, // 7ca55b1c bundle, sequence 1284
+	"dfddc082bb3d0d7e12811d50289761563cbb78ebcfc4e0a2e77b5898f5aac2b6": true, // 6ae663c9 bundle, sequence 1285
+	"1fb7a7a8d5f0e063a4b184cf56d2f48dc4f62a77de488c6cdf0f2e431e44904f": true, // 1827c6fa bundle, sequence 1286
+	"c1836dc90a3845d7ae5b31676219b345aa71b9187dcfe0a4e706d6e545b9c52d": true, // a753a30b bundle, sequence 1287
+	"1d4a6a985efc694cd0ffbaeeb2e35931767b4050ad29e10bce220217f7dc1ff0": true, // f65a1e9e bundle, sequence 1288
+	"8d87e42c5b2cd2b7ab3edd3f328e798cf79f629089672e061bd0d62fff0c6fe6": true, // ae5665a1 bundle, sequence 1289
+	"307262e27d5803560ae85b11cc50d0331a18ca87c1cfc43b47c42bbdaf29c1ae": true, // fff585c7 bundle, sequence 1290
+	"0dca1b9d3c45260c9f99ac083e4cda0c41bdeb24db4c5760f27c65ebd3864f9d": true, // 4345421c bundle, sequence 1291
+	"4a17e407a35f502f49be77ab52581b2574d35db8699db2c2c083843a946d29c0": true, // 2168c85c bundle, sequence 1292
+	"317dff86b793d452fba8c938ce653b885f305e8f97b0fb84a860de3d4d7fe4f4": true, // 02c63382 bundle, sequence 1293
+	"ac9fef683ac5d5ecb0544ab01a5e78b2e961b279e9c8fbfa591016e0f4080cc5": true, // c4e04629 bundle, sequence 1294
+	"77e3cc23bdf6fdd106a737957ea71f4302ecc86ebc5123656061bd8e7397af43": true, // e5b9f164 bundle, sequence 1295
+	"73276b5a70ae51c2026942482bb37795ca59a0b6fdeefab8cad1f555a628d3be": true, // b6bb588f receipt, sequence 1296
+	"0a8921fbc0c4e28a6d1f40ef28ea4d88c57afd61428f0143057ba29c9623b899": true, // a47b6f09 bundle, sequence 1297
+	"1efa105a6f725756bd74188c0e00404d70ed91007d8ca518694ef5da4bb2ab39": true, // 9ea123bb bundle, sequence 1298
+	"f90fa4c7467c3903c5f296415354b6b7f62b07d1bf90d82d4ba12598cefd68ec": true, // a5547462 bundle, sequence 1299
+	"d18df48ccf08364970a1d54ab9579d366b784f2a7f4ce887f6ecd7fce770b4f2": true, // cc8dd5c8 bundle, sequence 1300
+	"12677cc64f6f0f1dc7765e66e2cf064f2f10daace64133832357c884600aa7da": true, // 873f9cf5 bundle, sequence 1301
+	"a79c0624fe472d32423a9c359b1addc13b53db922fb7dbfddddec89a972eb437": true, // 72648711 bundle, sequence 1302
+	"8b9e4a238bb300b90ae6350d953b172160ac66f34cc47adc11becb269e8b43c2": true, // 01303385 bundle, sequence 1303
+	"86b6e43b277c3e36103ee726ad5dee9001ec5d56e5201051c8074a60cb726c4c": true, // 5ef74249 bundle, sequence 1304
+	"25a68f0c0466924be88d0b20daf7f41bd6276cc16ed3508d0dc4e5a7287bd862": true, // 9632c731 bundle, sequence 1305
+	"5530a6e9c4a78de4da5e5dcfcc80ae514ce852c79141faa00b63ea5fd92142bd": true, // 9cb12cdd bundle, sequence 1306
+	"39f800c572c2f4d4d55f87feb81d93c97ee3bafa5dd231bcc45e54b42849f99d": true, // 6c797d41 bundle, sequence 1307
+	"465162c89dcb23336e02661aaea74859459a6067aee7995346d108712f63a2da": true, // ddab596f bundle, sequence 1308
+	"0a481ba061a3500ee1d8c9fb417aae0c953cdde688bee25b2a512eb7c4ca9ae0": true, // cd508cbc receipt, sequence 1309
+	"3cfd2cf67f1ce0c4bc1101dd8272b0aa457894c93899d2657ab6eddbb9b468ce": true, // 3bd9f362 bundle, sequence 1310
+	"378528fcf626c9109fb18c44f9846bf37fa340bf11be85014b4edc840a790b85": true, // aeedef5f bundle, sequence 1311
+	"ab1fb1419f71a019201f984720fd1f629ff43e9f1fce0bf6f600ebc5bdefe262": true, // 7ce1b31f bundle, sequence 1312
+	"d7df3e7590a79b11d2d36c95c68915e112f6cf45a4f7a5a2c81f01222b7c9e66": true, // 61fa8494 bundle, sequence 1313
+	"8c083cc9b26224952d2d4f178ff10de490a2d06eb63cbe75d90e21dce8a2e03b": true, // b4f10e71 bundle, sequence 1314
+	"a4ce35ce3a396f4af420ae4489a7c575ec45ade35c469f79409a39b7b76b4673": true, // 5f8fd5e9 bundle, sequence 1315
+	"2dc898cc89e995da7dd6b4318cfbb67d889710e3a0660b1c7b74d4796bbc44ab": true, // 6fb4cc77 bundle, sequence 1425
+	"4df73034a933bc2d7ea7ff5ba2ce27093b9a1814fb774c1aa394abcf6f607fc5": true, // a19b7247 bundle, sequence 1427
+	"d655c8aa844d7d04ce13b188ca264704c80a490ba2dd7b1c9b6a513516054368": true, // 5d945edd bundle, sequence 1428
+	"dda79c14c5d86319c6b5a0f687f33c3d50beffb502aadd9e966a5a3617b32d7e": true, // 232db9df bundle, sequence 1429
+	"1cee34e1d127863ee0c3a5b9e54a5ca9641a79981f0ef8e6763bf32458aea662": true, // 6339dcc5 bundle, sequence 1430
+	"d3a31f9821009511b3157adcf154f823ac96c193d58226bedb579c867b7429dd": true, // e9a2c233 bundle, sequence 1431
+	"bc1efe27b1c975c44c46ff761096bf9a2d78eb959899b57f8d9dd5e99716a3e5": true, // 0d337efb bundle, sequence 1432
+	"05628514c616a1285b0501f7208f98f55e89a2090df8445234756e2204716ecb": true, // 9a64d672 bundle, sequence 1433
+	"fcf42d4574e5fc537ac71eaded1fd1e017f98e4ed615dd9a546c33f1d47607ed": true, // 90f78b51 bundle, sequence 1434
+	"1488e5d8b3e85a142d89c5a872e3883fd931ffabe0241a988c5321282ab107b0": true, // aea3a9ca bundle, sequence 1435
+	"dce0a4e2ef8c4140fc0aae97668c5389c8465c987dd050aa1c9bed386892ffce": true, // 73bf671e bundle, sequence 1436
+	"9956a7801f8315a5e11425e5bdfbf2a610485e05d6fc18c63db2bea1645c6b4f": true, // c43f0e28 bundle, sequence 1437
+	"38d3f064ace39d68e6c380acda52d5ae70c4552c02311e88947cec2c607cd802": true, // e28f8601 bundle, sequence 1438
+	"4fb111a52f609c0f37ecf5c0480b2a80f20b108aa847668528644e5bfae73b46": true, // abbb3990 bundle, sequence 1459
+	"3bce2e5d74bff5b42adece4a11c78a52ca2cb73cb7bfdd5ec6352d1bdfc30011": true, // 4c423b79 bundle, sequence 1461
+	"c2644e48b2a7f37bcf042c92ccdd735a5159f2d5b3f10a7fee13e468442f9a0b": true, // de416bce bundle, sequence 1462
 }
