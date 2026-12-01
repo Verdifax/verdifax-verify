@@ -107,7 +107,7 @@ func checkSummary(summaryData, feedData []byte, given *artifacts.FeedHead, after
 	// v2 (R376) adds the signed and unsigned owner-stop figures; a summary
 	// stated by v1 is recounted by v1, so every published summary verifies.
 	if !feedcount.KnownCountingRules(p.CountingRules) {
-		return fail("the summary was counted by rules %q, and this verifier holds %s and %s", safePrefix(p.CountingRules), feedcount.CountingRules, feedcount.CountingRulesV1)
+		return fail("the summary was counted by rules %q, and this verifier holds %s, %s and %s", safePrefix(p.CountingRules), feedcount.CountingRules, feedcount.CountingRulesV2, feedcount.CountingRulesV1)
 	}
 	from, _ := time.Parse(time.RFC3339, p.From)
 	to, _ := time.Parse(time.RFC3339, p.To)

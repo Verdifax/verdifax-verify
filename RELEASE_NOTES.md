@@ -2,6 +2,18 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.44.0: board summaries name each account change and the settings in force
+
+- Counting rules `verdifax.period-summary-counting.v3`: a board summary names
+  each account change by its action, a change to a fixed value by that
+  value, and each owner setting's value in force at the period's end, from
+  the last change sealed before the end (`account.setting.at_end:<setting>:
+  <value>`). Before, a summary counted only how many account changes there
+  were.
+- A summary stated under v1 or v2 is recounted by its own rules and verifies
+  as before.
+- No other check, exit code or verdict changed.
+
 ### v0.43.1 (November 28, 2026): every statement served before logging is pinned
 
 - v0.43.0 pinned 132 statements as the ones the hosted service served before

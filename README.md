@@ -1223,6 +1223,18 @@ it, or from `--summary-head FILE`, saved from `GET
 the summary's own head. Give the feed from its start (`--signals-after`
 works, and the report says what a later start cannot count).
 
+A summary names the counting rules it was counted by, and is recounted by
+those rules: `verdifax.period-summary-counting.v1`, `.v2` (since v0.39.0,
+the owner's signed and unsigned stops) or `.v3` (since v0.44.0). Under v3
+each account change is also named by its action
+(`account.changed.action:<action>`), a change to a fixed value (a
+setting's `allowed` or `blocked`, a tier, a submitter class, linked or
+unlinked) by its value (`account.changed.to:<action>:<value>`), and each
+owner setting's value in force at the period's end, from the last change
+sealed before the end, inside the period or before it
+(`account.setting.at_end:<setting>:<value>`). A request key or an event
+address's hash is never written into a figure's name.
+
 ### `--job`: checking a job's records together
 
 `--job FOLDER` checks every record in the folder in full, then the map of

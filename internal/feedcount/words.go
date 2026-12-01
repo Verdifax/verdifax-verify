@@ -60,6 +60,9 @@ func FigureWords(name string) string {
 		"approvers.revoked.by":                   "approver keys revoked by " + by(qualifier),
 		"account.changed":                        "account changes",
 		"account.changed.by":                     "account changes by " + by(qualifier),
+		"account.changed.action":                 "account changes: " + AccountChangeWords(qualifier),
+		"account.changed.to":                     "account changes: " + accountValueWords(qualifier),
+		"account.setting.at_end":                 "settings in force at the period's end: " + accountValueWords(qualifier),
 		"runs.deleted":                           "records deleted",
 		"runs.deleted.by":                        "records deleted by " + by(qualifier),
 		"runs.published":                         "records made public",
@@ -125,4 +128,38 @@ func responseTimeFigureWords(rest string) string {
 		}
 	}
 	return "response_times." + rest
+}
+
+// AccountChangeWords says an account change's action in plain words; an
+// action this table does not hold is printed as sealed.
+func AccountChangeWords(action string) string {
+	words := map[string]string{
+		"account.created":                 "account created",
+		"request_key.registered":          "request key registered",
+		"request_key.rotated":             "request key replaced",
+		"request_key.cleared":             "request key cleared",
+		"key.tier_set":                    "key tier set",
+		"key.submitter_class_set":         "key submitter class set",
+		"key.billing_set":                 "key billing set",
+		"owner_key.replacement_requested": "owner key replacement requested",
+		"setting.owner_replacement":       "owner key replacement by Verdifax",
+		"setting.verdifax_deletion":       "record deletion by Verdifax",
+		"setting.verdifax_stop":           "account stop by Verdifax",
+		"setting.owner_reads":             "owner reads",
+		"webhook.subscribed":              "event address added",
+		"webhook.deleted":                 "event address removed",
+	}
+	if w, ok := words[action]; ok {
+		return w
+	}
+	return action
+}
+
+// accountValueWords says "<action>:<value>" as "<action words> set to <value>".
+func accountValueWords(q string) string {
+	action, value, ok := strings.Cut(q, ":")
+	if !ok {
+		return q
+	}
+	return AccountChangeWords(action) + " set to " + value
 }

@@ -110,6 +110,9 @@ func SummarizeByRules(rules string, events []Event, from, to time.Time, head Hea
 	}
 	l.countDecisions(fs, from, to)
 	l.countStops(fs, from, to, rules)
+	if namesAccountChanges(rules) {
+		l.countSettingsAtEnd(fs, to)
+	}
 	l.countResponseTimes(fs, from, to, head)
 	out := make([]Figure, 0, len(fs.counts)+len(fs.values))
 	for name, refs := range fs.counts {
@@ -186,6 +189,12 @@ func countEvent(fs *figures, f *facts, rules string) {
 	case kindAccountChanged:
 		fs.add("account.changed", ref)
 		fs.add("account.changed.by:"+decider(f.decidedBy), ref)
+		if namesAccountChanges(rules) {
+			fs.add("account.changed.action:"+codePart(e.Action), ref)
+			if fixedAccountValue[f.changeValue] {
+				fs.add("account.changed.to:"+codePart(e.Action)+":"+codePart(f.changeValue), ref)
+			}
+		}
 	case kindRunDeleted:
 		fs.add("runs.deleted", ref)
 		fs.add("runs.deleted.by:"+decider(f.decidedBy), ref)
@@ -238,6 +247,38 @@ func (l *ledger) countDecisions(fs *figures, from, to time.Time) {
 		case f.ev.Kind == kindRunSealed && f.e.SignOffRequired:
 			fs.add("results.signoff_required.none_in_force", f.ev.ref())
 		}
+	}
+}
+
+// namesAccountChanges reports rules that name each account change (v3 on);
+// v1 and v2 counted only how many there were.
+func namesAccountChanges(rules string) bool {
+	return rules != CountingRulesV1 && rules != CountingRulesV2
+}
+
+// fixedAccountValue are the values an account change can set that are
+// named in a figure: a setting's two values, a tier, a submitter class and
+// billing. A request key or a webhook's value is a key or a hash, and is
+// never written into a figure's name.
+var fixedAccountValue = map[string]bool{"allowed": true, "blocked": true, "trial": true, "production": true,
+	"third-party": true, "same-legal-entity": true, "linked": true, "unlinked": true}
+
+// countSettingsAtEnd states each owner setting's value in force at the
+// period's end: the last change to it sealed before the end, inside the
+// period or before it, as account.setting.at_end:<setting>:<value> with
+// that change's event. A setting never changed has no figure.
+func (l *ledger) countSettingsAtEnd(fs *figures, to time.Time) {
+	last := map[string]*facts{}
+	for _, f := range l.events {
+		if f.ev.Kind != kindAccountChanged || !f.clock.Before(to) {
+			continue
+		}
+		if strings.HasPrefix(f.e.Action, "setting.") && fixedAccountValue[f.changeValue] {
+			last[f.e.Action] = f
+		}
+	}
+	for action, f := range last {
+		fs.value("account.setting.at_end:"+codePart(action)+":"+codePart(f.changeValue), 1, []EventRef{f.ev.ref()})
 	}
 }
 

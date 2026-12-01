@@ -1,6 +1,6 @@
 {
-  "note": "verdifax.period-summary-counting.v2 over a synthetic feed; each event's entry carries only the fields the counting rules read",
-  "counting_rules": "verdifax.period-summary-counting.v2",
+  "note": "verdifax.period-summary-counting.v3 over a synthetic feed; each event's entry carries only the fields the counting rules read",
+  "counting_rules": "verdifax.period-summary-counting.v3",
   "from": "2026-11-01T00:00:00Z",
   "to": "2026-11-02T00:00:00Z",
   "head": {
@@ -309,8 +309,10 @@
     {
       "deleted": false,
       "entry": {
+        "action": "setting.owner_reads",
         "changed_at": "2026-11-01T09:20:00Z",
-        "decided_by": "owner"
+        "decided_by": "owner",
+        "value": "allowed"
       },
       "event_hash": "0000000000000000000000000000000000000000000000000000000000000015",
       "kind": "account.changed",
@@ -448,6 +450,19 @@
       "kind": "account.stopped",
       "run_id": 0,
       "sequence": 30
+    },
+    {
+      "deleted": false,
+      "entry": {
+        "action": "setting.owner_reads",
+        "changed_at": "2026-11-02T00:40:00Z",
+        "decided_by": "owner",
+        "value": "blocked"
+      },
+      "event_hash": "000000000000000000000000000000000000000000000000000000000000001f",
+      "kind": "account.changed",
+      "run_id": 0,
+      "sequence": 31
     }
   ],
   "figures": [
@@ -459,7 +474,21 @@
       ]
     },
     {
+      "name": "account.changed.action:setting.owner_reads",
+      "value": 1,
+      "sequences": [
+        21
+      ]
+    },
+    {
       "name": "account.changed.by:owner",
+      "value": 1,
+      "sequences": [
+        21
+      ]
+    },
+    {
+      "name": "account.changed.to:setting.owner_reads:allowed",
       "value": 1,
       "sequences": [
         21
@@ -477,6 +506,13 @@
       "value": 1,
       "sequences": [
         3
+      ]
+    },
+    {
+      "name": "account.setting.at_end:setting.owner_reads:allowed",
+      "value": 1,
+      "sequences": [
+        21
       ]
     },
     {

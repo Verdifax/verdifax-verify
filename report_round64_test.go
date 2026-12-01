@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -366,5 +367,79 @@ func TestASummaryStatedByTheV1RulesStillVerifies(t *testing.T) {
 	}
 	if c := checkSummary(summaryOf(t, f, h, from, to, stated, asV1), pageWithHead(t, f.events, h), nil, nil, nil, nil); !c.OK {
 		t.Fatalf("a v1 summary with v1 figures: %s", c.Reason)
+	}
+}
+
+// Counting rules v3 (November 30, 2026, the small known gaps): a summary
+// names each account change and each owner setting in force at the end; it
+// verifies, a v3 figure changed fails the recount, and a summary stated under
+// v2 still recounts by v2, which names neither, and verifies.
+func TestASummaryNamesEachSettingInForceAndAV2SummaryStillVerifies(t *testing.T) {
+	f := reportFeed(t)
+	f.ownerSetting(artifacts.AccountSettingOwnerReads, artifacts.SettingAllowed, ownerKey)
+	h := f.head()
+	from, to := feedStart, time.Unix(h.Anchor.IntegratedTime, 0).Add(-time.Minute)
+	stated := time.Unix(h.Anchor.IntegratedTime, 0).Add(time.Minute)
+	atCheck(t, stated.Add(30*24*time.Hour))
+	byRules := func(rules string, edit func([]artifacts.SummaryFigure) []artifacts.SummaryFigure) func(*artifacts.PeriodSummary) {
+		return func(p *artifacts.PeriodSummary) {
+			figs, err := feedcount.SummarizeByRules(rules, countedEvents(f.events, h.Sequence), from, to, countHead(h))
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.CountingRules, p.Figures = rules, nil
+			for _, fig := range figs {
+				p.Figures = append(p.Figures, artifacts.SummaryFigure{Name: fig.Name, Value: fig.Value, EventsDigest: figureDigest(fig)})
+			}
+			if edit != nil {
+				p.Figures = edit(p.Figures)
+			}
+		}
+	}
+	names := func(raw []byte) string {
+		var p artifacts.PeriodSummary
+		if err := json.Unmarshal(raw, &p); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, fig := range p.Figures {
+			out = append(out, fig.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	v3 := summaryOf(t, f, h, from, to, stated, byRules(feedcount.CountingRules, nil))
+	if !strings.Contains(names(v3), "account.setting.at_end:setting.owner_reads:allowed") ||
+		!strings.Contains(names(v3), "account.changed.to:setting.owner_reads:allowed") {
+		t.Fatalf("the v3 summary does not name the setting: %s", names(v3))
+	}
+	if c := checkSummary(v3, pageWithHead(t, f.events, h), nil, nil, nil, nil); !c.OK {
+		t.Fatalf("a v3 summary: %s", c.Reason)
+	}
+	blocked := byRules(feedcount.CountingRules, func(figs []artifacts.SummaryFigure) []artifacts.SummaryFigure {
+		for i := range figs {
+			if figs[i].Name == "account.setting.at_end:setting.owner_reads:allowed" {
+				figs[i].Name = "account.setting.at_end:setting.owner_reads:blocked"
+			}
+		}
+		sort.Slice(figs, func(i, j int) bool { return figs[i].Name < figs[j].Name })
+		return figs
+	})
+	if c := checkSummary(summaryOf(t, f, h, from, to, stated, blocked), pageWithHead(t, f.events, h), nil, nil, nil, nil); c.OK {
+		t.Fatal("a summary stating owner reads blocked, where the feed allowed them, verified")
+	}
+	v2 := summaryOf(t, f, h, from, to, stated, byRules(feedcount.CountingRulesV2, nil))
+	if strings.Contains(names(v2), "account.setting") || strings.Contains(names(v2), "account.changed.action") {
+		t.Fatalf("v2 names a v3 figure: %s", names(v2))
+	}
+	if c := checkSummary(v2, pageWithHead(t, f.events, h), nil, nil, nil, nil); !c.OK {
+		t.Fatalf("a v2 summary with v2 figures: %s", c.Reason)
+	}
+	asV2WithV3Figures := byRules(feedcount.CountingRules, nil)
+	mislabelled := summaryOf(t, f, h, from, to, stated, func(p *artifacts.PeriodSummary) {
+		asV2WithV3Figures(p)
+		p.CountingRules = feedcount.CountingRulesV2
+	})
+	if c := checkSummary(mislabelled, pageWithHead(t, f.events, h), nil, nil, nil, nil); c.OK {
+		t.Fatal("a summary naming v2 and carrying v3 figures verified")
 	}
 }

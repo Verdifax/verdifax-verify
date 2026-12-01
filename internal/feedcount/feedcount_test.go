@@ -70,7 +70,7 @@ func vectorFeed() []Event {
 	add(kindApproverRegistered, 0, map[string]any{"format": "verdifax.key-change.v2", "decided_by": "owner", "changed_at": "2026-11-01T08:30:00Z"})
 	add(kindChainGap, 0, map[string]any{"recorded_at": "2026-11-01T09:00:00Z"})
 	add(kindChainInterrupted, 0, map[string]any{"recorded_at": "2026-11-01T09:10:00Z"})
-	add(kindAccountChanged, 0, map[string]any{"decided_by": "owner", "changed_at": "2026-11-01T09:20:00Z"})
+	add(kindAccountChanged, 0, map[string]any{"action": "setting.owner_reads", "value": "allowed", "decided_by": "owner", "changed_at": "2026-11-01T09:20:00Z"})
 	add(kindAccountStopped, 0, map[string]any{"action": "stop", "decided_by": "owner", "changed_at": "2026-11-01T23:00:00Z"})
 	add(kindSignOffRefused, 10, map[string]any{"refused_at": "2026-11-01T23:10:00Z"})
 	add(kindTargetPassed, 11, map[string]any{"result_kind": "receipt", "stated_at": "2026-11-01T23:30:00Z"})
@@ -84,6 +84,8 @@ func vectorFeed() []Event {
 	// Verdifax's stop overlaps the owner's: the time stopped in all counts
 	// the overlap once.
 	add(kindAccountStopped, 0, map[string]any{"action": "stop", "decided_by": "verdifax_admin", "changed_at": "2026-11-01T23:30:00Z"})
+	// After the period's end: no account change figure and no setting in force.
+	add(kindAccountChanged, 0, map[string]any{"action": "setting.owner_reads", "value": "blocked", "decided_by": "owner", "changed_at": "2026-11-02T00:40:00Z"})
 	return events
 }
 
@@ -407,5 +409,63 @@ func TestOwnerStopsAreSplitSignedAndUnsigned(t *testing.T) {
 	}
 	if _, err := SummarizeByRules("verdifax.period-summary-counting.v9", events, vectorFrom, vectorTo, head); err == nil {
 		t.Error("rules this package does not hold were counted")
+	}
+}
+
+// v3 (November 30, 2026, the small known gaps): each account change is named
+// with its action, a change to a fixed value with the value, and each owner
+// setting's value in force at the end comes from the last change sealed
+// before the end, inside the period or before it. A key or a hash is never
+// written into a figure's name, and v1 and v2 recount as they always did.
+func TestCountingRulesV3NameEachAccountChangeAndTheSettingsInForce(t *testing.T) {
+	var events []Event
+	add := func(action, value, changed string) {
+		seq := int64(len(events) + 1)
+		raw, _ := json.Marshal(map[string]any{"action": action, "value": value, "decided_by": "owner", "changed_at": changed})
+		events = append(events, Event{Sequence: seq, Kind: kindAccountChanged, EventHash: hashOf(seq), Entry: raw})
+	}
+	add("setting.verdifax_stop", "allowed", "2026-10-20T00:00:00Z")
+	add("setting.owner_reads", "allowed", "2026-10-21T00:00:00Z")
+	add("setting.owner_reads", "blocked", "2026-11-01T02:00:00Z")
+	add("webhook.subscribed", "sha256="+strings.Repeat("ab", 32)+" kinds=all", "2026-11-01T03:00:00Z")
+	add("request_key.registered", "MCowBQYDK2VwAyEA"+strings.Repeat("A", 28), "2026-11-01T04:00:00Z")
+	add("setting.verdifax_stop", "blocked", "2026-11-02T01:00:00Z")
+	head := Head{Sequence: int64(len(events)), Logged: unix("2026-11-02T02:00:00Z")}
+	values := func(rules string) map[string]int64 {
+		figs, err := SummarizeByRules(rules, events, vectorFrom, vectorTo, head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int64{}
+		for _, f := range figs {
+			out[f.Name] = f.Value
+		}
+		return out
+	}
+	v3 := values(CountingRules)
+	for name, want := range map[string]int64{
+		"account.changed": 3, "account.changed.action:setting.owner_reads": 1, "account.changed.to:setting.owner_reads:blocked": 1,
+		"account.changed.action:webhook.subscribed": 1, "account.changed.action:request_key.registered": 1,
+		"account.setting.at_end:setting.owner_reads:blocked": 1, "account.setting.at_end:setting.verdifax_stop:allowed": 1,
+	} {
+		if v3[name] != want {
+			t.Errorf("v3 %s = %d, want %d (%v)", name, v3[name], want, v3)
+		}
+	}
+	for name := range v3 {
+		if strings.Contains(name, "sha256") || strings.Contains(name, "mcowbq") || strings.Contains(name, "owner_reads=allowed") ||
+			strings.Contains(name, "verdifax_stop=blocked") {
+			t.Errorf("v3 gives %s: a key, a hash, a replaced value or a change after the end", name)
+		}
+	}
+	for _, rules := range []string{CountingRulesV1, CountingRulesV2} {
+		for name := range values(rules) {
+			if strings.HasPrefix(name, "account.changed.action") || strings.HasPrefix(name, "account.changed.to") || strings.HasPrefix(name, "account.setting") {
+				t.Errorf("%s gives %s, a figure it never stated", rules, name)
+			}
+		}
+	}
+	if got := FigureWords("account.setting.at_end:setting.owner_reads:blocked"); got != "settings in force at the period's end: owner reads set to blocked" {
+		t.Errorf("words: %q", got)
 	}
 }

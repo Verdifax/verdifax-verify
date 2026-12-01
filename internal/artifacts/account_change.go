@@ -44,9 +44,10 @@ const (
 	AccountSettingVerdifaxDelete = "setting.verdifax_deletion"
 	// AccountSettingOwnerReads (R405, decided by Robert, November 25, 2026):
 	// whether the account's owner key reads the record, receipts and reports
-	// of every run of the account, or none but what is published. It does
-	// not open attestation receipts (GET /attestations). Blocked until the owner
-	// allows it, signed by the owner's request key and sealed in the feed.
+	// of every run of the account, and from November 30, 2026 the attestation
+	// receipts of every key of the account (GET /attestations), or none but
+	// what is published. Blocked until the owner allows it, signed by the
+	// owner's request key and sealed in the feed.
 	AccountSettingOwnerReads = "setting.owner_reads"
 	// AccountWebhookSubscribed and AccountWebhookDeleted (round 62): the
 	// owner added or removed an address that receives a copy of the

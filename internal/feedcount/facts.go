@@ -24,7 +24,16 @@ const (
 	// stops, the signed and unsigned figures: account.stops.by:owner.signed
 	// and .unsigned, and the same for account.stopped_seconds. An unsigned
 	// owner stop is the server's word that the owner's key asked for it.
-	CountingRules = "verdifax.period-summary-counting.v2"
+	// v3 (November 30, 2026, the small known gaps) names each account
+	// change: account.changed.action:<action>, account.changed.to:<action>:
+	// <value> for a change to one of the fixed values (a setting's allowed or
+	// blocked, a tier, a submitter class, linked or unlinked), and
+	// account.setting.at_end:<setting>:<value>, each owner setting's value
+	// in force at the period's end, from the last change sealed before it.
+	CountingRules = "verdifax.period-summary-counting.v3"
+	// CountingRulesV2 are the rules every summary stated from v2 until v3
+	// was counted by; a verifier recounts such a summary by them.
+	CountingRulesV2 = "verdifax.period-summary-counting.v2"
 	// CountingRulesV1 are the rules every summary stated before v2 was
 	// counted by; a verifier recounts such a summary by them.
 	CountingRulesV1 = "verdifax.period-summary-counting.v1"
@@ -175,6 +184,8 @@ type entry struct {
 	LiftsSequence  int64           `json:"lifts_sequence"`
 	OwnerSignature json.RawMessage `json:"owner_signature"`
 	Unsigned       string          `json:"unsigned"`
+	// account.changed: the new value; raw, since other kinds never read it.
+	Value json.RawMessage `json:"value"`
 	// signoff.target_passed
 	ResultKind string  `json:"result_kind"`
 	Anchor     *anchor `json:"anchor"`
@@ -192,6 +203,8 @@ type facts struct {
 	// ownerSigned is set on an owner's stop that carries the owner's
 	// request-key signature and no unsigned statement.
 	ownerSigned bool
+	// changeValue is an account change's new value, when it is text.
+	changeValue string
 	// Receipts: the receipt kind and its code; a failure's class and stage.
 	receiptKind string
 	code        string
@@ -277,6 +290,10 @@ func readFacts(ev *Event) (*facts, error) {
 		case kindAccountChanged, kindRunDeleted, kindSetupChanged, kindAccountStopped, kindAccountResumed:
 			f.clockText = e.ChangedAt
 			f.ownerSigned = len(e.OwnerSignature) > 0 && string(e.OwnerSignature) != "null" && e.Unsigned == ""
+			if ev.Kind == kindAccountChanged && len(e.Value) > 0 {
+				// A value that is not text is no fixed value: it is left unnamed.
+				_ = json.Unmarshal(e.Value, &f.changeValue)
+			}
 		case kindReviewDue, kindTargetPassed:
 			f.clockText = e.StatedAt
 		case kindSignOffRefused:
@@ -323,5 +340,5 @@ func names(t signOffTarget, runID int64, resultKind string) bool {
 
 // KnownCountingRules reports rules this package counts by.
 func KnownCountingRules(rules string) bool {
-	return rules == CountingRules || rules == CountingRulesV1
+	return rules == CountingRules || rules == CountingRulesV2 || rules == CountingRulesV1
 }
