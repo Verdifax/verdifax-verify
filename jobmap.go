@@ -40,6 +40,10 @@ type jobRecord struct {
 	Job    *artifacts.JobLink
 	Signer string
 	Reason string // why the record itself failed, if it did
+	// Receipt is the kind of receipt this step is, empty for a record:
+	// a refused or halted run's receipt is a step that closes nothing, and
+	// a failure receipt is set apart from the job's steps.
+	Receipt string
 	// Tombstone, for a file that is a deleted step's tombstone (round 61),
 	// is the sealed deletion that stands for the step's record.
 	Tombstone *artifacts.RunDeletion
@@ -150,7 +154,7 @@ func recordFromReceipt(file string, data []byte, opts jobOptions) jobRecord {
 		applyReceiptSignerKey(report, opts.signerKey)
 	}
 	if facts, factsErr := factsOf(doc); factsErr == nil && len(facts) == 1 {
-		rec.Hash = facts[0].hash
+		rec.Hash, rec.Receipt = facts[0].hash, facts[0].kind
 	}
 	if doc.ReceiptContext != nil {
 		rec.Job = doc.ReceiptContext.Job
@@ -301,6 +305,12 @@ func indexJob(records []jobRecord, jobID string, external map[string]bool, add f
 		if r.Job == nil || r.Job.JobID != jobID {
 			continue
 		}
+		if r.Receipt == "failure_receipt" {
+			// A run that failed gave its step back for a retry, so its
+			// failure receipt is set apart from the job's steps: the step
+			// counts once, by the record of its later run.
+			continue
+		}
 		if validErr := r.Job.Validate(); validErr != nil {
 			add("%s: %v", r.File, validErr)
 		}
@@ -315,7 +325,10 @@ func indexJob(records []jobRecord, jobID string, external map[string]bool, add f
 		}
 		idx.byStep[r.Job.StepID] = r.File
 		idx.byHash[r.Hash] = r
-		if r.Job.Final {
+		// Only a record closes the job. The receipt of a refused or halted
+		// run is a step, but it closes nothing, even when its block is
+		// marked final.
+		if r.Job.Final && r.Receipt == "" {
 			idx.final = append(idx.final, r.File)
 		}
 	}
@@ -388,7 +401,9 @@ func checkJobMap(records []jobRecord) JobReport {
 	}
 	if len(idx.final) == 1 {
 		for hash, r := range idx.byHash {
-			if r.Job.Final || idx.followed[hash] {
+			// The step that closes the job needs no step after it; a
+			// refused or halted final step closed nothing, so it does.
+			if (r.Job.Final && r.Receipt == "") || idx.followed[hash] {
 				continue
 			}
 			if len(unlinked) > 0 {

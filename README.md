@@ -1245,6 +1245,14 @@ no final step closes the job (exit 3, or 0 with `--allow-partial`), or FAILED
 never sent. A closed job shows the customer said it was finished, not that
 nothing else happened.
 
+Since v0.45.0 only a completed run's record closes a job. The receipt of
+a refused or halted run is a step of the job that later steps can name, but
+it closes nothing, even when its job block is marked final, so the job stays
+OPEN until a later final step is completed. A failure receipt (a run that
+failed with a server error) is set apart from the job's steps: the server
+gives the step back so it can be sent again under the same step id, and the
+step counts once, by the record of its later run.
+
 Since v0.34.0 a step whose record was deleted is given as its tombstone: the
 `verdifax.run-deletion.v1` record from the account feed's `run.deleted`
 event, saved as a `.json` file beside the step records. The tombstone must

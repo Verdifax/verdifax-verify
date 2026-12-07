@@ -2,6 +2,20 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.45.0: a refused final step no longer closes a job
+
+- A job's final step closes the job only when its record is a completed
+  run's record. The receipt of a refused or halted run is still a step of
+  the job, and later steps can name it, but it closes nothing, even when
+  its job block is marked final, so a job whose last step was refused
+  reads OPEN, not COMPLETE. Before, such a job read COMPLETE.
+- A failure receipt (a run that failed with a server error) is set apart
+  from the job's steps. The server gives the failed step back so it can be
+  sent again under the same step id, and the step counts once, by the
+  record of its later run. Before, the failure receipt and the later run
+  were read as the same step sent twice.
+- No other check, exit code or verdict changed.
+
 ### v0.44.0: board summaries name each account change and the settings in force
 
 - Counting rules `verdifax.period-summary-counting.v3`: a board summary names
