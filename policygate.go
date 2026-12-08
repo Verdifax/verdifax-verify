@@ -305,7 +305,7 @@ func reviewRequiredHaltProblem(key PolicyGateCheck, account *PolicyGateCheck) st
 	}
 	which := "rule " + rules[0] + " requires"
 	if len(rules) > 1 {
-		which = "neither rule " + rules[0] + " of the key's policy nor rule " + rules[1] + " of the account's requires"
+		which = "neither rule " + rules[0] + " of the key policy nor rule " + rules[1] + " of the account policy requires"
 	}
 	return "the receipt says the step stopped because its policy requires an AI review, and " + which + " none"
 }
