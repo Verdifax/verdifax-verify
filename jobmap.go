@@ -279,11 +279,12 @@ func tombstoneCloses(d *artifacts.RunDeletion) bool {
 // integration time) cannot say how the run ended, and the old reading of
 // its final flag would let a refused or failed run close the job, so the
 // job fails unless --self-hosted-receipt says it came from a deployment that
-// writes only v1. 0 means the cutover is not set yet, so no tombstone is
-// held to it. It stays 0 in v0.46.0. The time is set in v0.46.1, which is
-// released after the server that writes v2 is deployed, so the time is
-// known. A v1 tombstone from before it keeps today's handling.
-const runDeletionV2Since int64 = 0
+// writes only v1. 0 would mean no cutover, as in v0.46.0. Since v0.46.1 it
+// is 2026-12-08T16:40:00Z: the server that writes v2 was serving by
+// 16:32:59Z (its deploy check), and the margin covers a public-log entry
+// of a v1 tombstone the earlier server wrote just before it stopped. A v1
+// tombstone from before it keeps today's handling.
+const runDeletionV2Since int64 = 1796748000 // 2026-12-08T16:40:00Z
 
 // tombstoneCutoverProblem reports a v1 job-step tombstone written at or
 // after the cutover since (Unix seconds, 0 for none), unless selfHosted.

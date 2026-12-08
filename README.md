@@ -1283,12 +1283,12 @@ step is then held to the same rules as a live one: only a completed final
 step closes the job, a deleted stopped run is a step that closes nothing,
 and a deleted failure receipt is set apart from the job's steps. A v1
 tombstone does not say, so its final flag is read as before and an older
-job keeps its verdict. v0.46.0 does not yet carry the time from which the
-Verdifax API writes v2 for every deleted job step, so it holds no v1
-tombstone to that time. A verifier release that carries the time fails a
-job whose v1 job-step tombstone was written at or after it, by its
+job keeps its verdict. The Verdifax API writes v2 for every deleted job step
+from 16:40:00 UTC on December 8, 2026. From v0.46.1 the verifier fails a job
+whose v1 job-step tombstone was written at or after that time, by its
 `changed_at` or its public-log entry, naming the step, unless
 `--self-hosted-receipt` says it came from a deployment that writes only v1.
+v0.46.0 holds no v1 tombstone to a time.
 
 A tombstone written since the server release that came with v0.34.0 also
 seals the deleted step's own job links (`job_links`: the records it followed,

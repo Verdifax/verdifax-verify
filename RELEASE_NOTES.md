@@ -2,6 +2,16 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.46.1: v1 job-step tombstones held to the v2 time
+
+- The Verdifax API writes `verdifax.run-deletion.v2` for every deleted job
+  step from 16:40:00 UTC on December 8, 2026. `--job` now fails a job whose
+  v1 job-step tombstone was written at or after that time, by its
+  `changed_at` or its public-log entry, naming the step, unless
+  `--self-hosted-receipt` says it came from a deployment that writes only
+  v1. A v1 tombstone from before that time is read as before.
+- Nothing else changes.
+
 ### v0.46.0: jobs held to sign-offs, run-deletion v2, and stricter command lines
 
 Jobs:
