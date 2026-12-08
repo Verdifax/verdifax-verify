@@ -1143,6 +1143,10 @@ func checkDeletedRecordEvent(ce *signalCloudEvent) (checkedEntry, error) {
 		return checkedEntry{}, fmt.Errorf("it names run %d, and the tombstone served for its record belongs to run %d", e.RunID, d.RunID)
 	case d.Signal.Sequence <= e.Sequence:
 		return checkedEntry{}, errors.New("the tombstone served for its deleted record is not later in the feed than the event")
+	case d.Ends() != "" && d.Ends() != endsOfEvent(e.Kind):
+		// A v2 tombstone says how the run ended; it must agree with the
+		// event of that run the feed holds.
+		return checkedEntry{}, fmt.Errorf("the tombstone says the run ended as %s, and the feed holds the %s event of that run", d.Ends(), e.Kind)
 	}
 	link := artifacts.SignalLink{Account: e.Account, Sequence: e.Sequence, PreviousSignalHash: e.PreviousSignalHash}
 	logEntry := ""
@@ -1153,6 +1157,15 @@ func checkDeletedRecordEvent(ce *signalCloudEvent) (checkedEntry, error) {
 	// feed served it with; the tombstone's time is its own event's.
 	return checkedEntry{hash: d.RecordHash, at: ce.Time, logEntry: logEntry, link: &link, runID: d.RunID, deletedBy: d.DecidedBy,
 		tombstoneAt: d.Signal.Sequence}, nil
+}
+
+// endsOfEvent is how a run ended, as a v2 tombstone names it, for the event
+// of a stopped or failed run.
+func endsOfEvent(kind string) string {
+	if kind == artifacts.SignalRunFailed {
+		return artifacts.RunEndsFailed
+	}
+	return artifacts.RunEndsStopped
 }
 
 // deciderName reads a decider for the report: the owner, or Verdifax.

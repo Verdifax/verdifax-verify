@@ -111,8 +111,8 @@ misplaced `--policy` can never pass as "checked".
 | 0 | Every check passed, and the public log covers the complete record (or the input is a receipt, which its entry covers whole). |
 | 1 | One or more verification checks failed (or `--strict` + scaffold), including JSON that strict reading refuses as malformed or ambiguous. |
 | 2 | The input could not be read (a missing file or a failed download), it was read but could not be decoded as a bundle or receipt, or a flag was given that does not apply to the input's kind (since v0.17.11, instead of being ignored). |
-| 3 | Every check passed, but the public log covers only part of the record (a record sealed before leaf v5, or a leaf v5 record without a verified complete-record anchor; a leaf v6 or later record without one fails with exit 1), and `--allow-partial` was not given. Since v0.16.0. With `--job`, also a job with no final step, or since v0.34.0 one with a deleted step. |
-| 4 | Every check passed and the complete record is anchored, but its rule requires a person's sign-off and no sign-offs were given: the verdict is `ANCHORED, SIGN-OFF NOT SHOWN`, and `--strict-signoff` was not given. Since v0.32.0. |
+| 3 | Every check passed, but the public log covers only part of the record (a record sealed before leaf v5, or a leaf v5 record without a verified complete-record anchor; a leaf v6 or later record without one fails with exit 1), and `--allow-partial` was not given. Since v0.16.0. With `--job`, also a job with no final step, or since v0.34.0 one with a deleted step. With `--signals` (a feed, and with `--response-times` or `--summary` a response-time report or a period summary), also a feed in which an event has no public-log entry of its own and only a later event's entry commits it. |
+| 4 | Every check passed and the complete record is anchored, but its rule requires a person's sign-off and no sign-offs were given: the verdict is `ANCHORED, SIGN-OFF NOT SHOWN`, and `--strict-signoff` was not given. Since v0.32.0. With `--job` (since v0.46.0), nothing in the job failed and one or more of its steps read so: the job reads SIGN-OFF NOT SHOWN (`SIGNOFF_NOT_SHOWN`), whatever the map alone shows. |
 
 A script that treats exit 0 as a pass, with the default flags, accepts
 only receipts and complete-record anchored records, and among the records
@@ -267,7 +267,7 @@ reading refuses the other 128, each an unknown key added or the record's
 kind removed. On the October 2026 hardware run, which predates the
 complete-record anchor, a full rewrite can change 291 of its paths,
 among them the decision, as the evidence page states; each is listed
-with its rewritten record verifying. Of its other changes, 51 (mostly a
+with its rewritten record verifying. Of its other changes, 52 (mostly a
 whole section or seal deleted) are rejected only by checks a rewrite
 might satisfy, with no verifying rewrite found, and 3 are stopped only
 by the actor signature. It cannot change the raw AMD report
@@ -1245,6 +1245,19 @@ no final step closes the job (exit 3, or 0 with `--allow-partial`), or FAILED
 never sent. A closed job shows the customer said it was finished, not that
 nothing else happened.
 
+Since v0.46.0 each step is held to its rule's sign-off requirement as a
+record checked alone is. A step that passes every check, with its complete record
+anchored, whose record seals that its rule requires a person's sign-off
+reads ANCHORED, SIGN-OFF NOT SHOWN when no sign-offs are given. If nothing in the job failed, the job
+then reads SIGN-OFF NOT SHOWN (`SIGNOFF_NOT_SHOWN`, exit 4) and names each
+such step (`signoff_not_shown_steps` in JSON), with what the map alone shows
+(`map_verdict`). A failure anywhere still reads FAILED, exit 1, and comes
+first. `--signoff-history FILE` with `--job` gives the account's whole chain
+of sign-offs: each step that needs a sign-off is checked against the
+sign-offs on its own result the history holds, as `--signoff` and
+`--signoff-history` check a record alone, so a step with an approval in
+force passes, and one with a rejection in force, or no decision at all, fails.
+
 Since v0.45.0 only a completed run's record closes a job. The receipt of
 a refused or halted run is a step of the job that later steps can name, but
 it closes nothing, even when its job block is marked final, so the job stays
@@ -1254,16 +1267,28 @@ gives the step back so it can be sent again under the same step id, and the
 step counts once, by the record of its later run.
 
 Since v0.34.0 a step whose record was deleted is given as its tombstone: the
-`verdifax.run-deletion.v1` record from the account feed's `run.deleted`
-event, saved as a `.json` file beside the step records. The tombstone must
+run-deletion record (`verdifax.run-deletion.v1`, or `.v2` from v0.46.0 on) from the account
+feed's `run.deleted` event, saved as a `.json` file beside the step records. The tombstone must
 verify in full on the public log and name this job and step; it stands for
 the record hash it seals, so the later steps' links land on it, and the
 report names the step, who deleted it and the tombstone's event
 (`deleted_steps` in JSON). The job is never COMPLETE with a deleted step: it
 reads COMPLETE EXCEPT THE DELETED STEPS (`COMPLETE_EXCEPT_DELETED`, exit 3,
-or 0 with `--allow-partial`). A deleted step of any kind is read this way,
-a refused, halted or failed run's receipt as well as a completed run's
-record.
+or 0 with `--allow-partial`).
+
+A `verdifax.run-deletion.v2` tombstone, read since v0.46.0, also says how
+the deleted run ended, in `job_links.ends`: `record` (a completed run), `stopped` (a refused or
+halted run) or `failed` (a run that ended in a failure receipt). A deleted
+step is then held to the same rules as a live one: only a completed final
+step closes the job, a deleted stopped run is a step that closes nothing,
+and a deleted failure receipt is set apart from the job's steps. A v1
+tombstone does not say, so its final flag is read as before and an older
+job keeps its verdict. v0.46.0 does not yet carry the time from which the
+Verdifax API writes v2 for every deleted job step, so it holds no v1
+tombstone to that time. A verifier release that carries the time fails a
+job whose v1 job-step tombstone was written at or after it, by its
+`changed_at` or its public-log entry, naming the step, unless
+`--self-hosted-receipt` says it came from a deployment that writes only v1.
 
 A tombstone written since the server release that came with v0.34.0 also
 seals the deleted step's own job links (`job_links`: the records it followed,

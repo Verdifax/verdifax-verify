@@ -25,7 +25,10 @@ FLAGS
                           in full, then the map of links between them.
                           A deleted step is given as its sealed tombstone,
                           which stands for its record; the job then reads
-                          complete except the deleted steps.
+                          complete except the deleted steps. A step whose
+                          rule requires a person's sign-off reads ANCHORED,
+                          SIGN-OFF NOT SHOWN, as a record alone does, unless
+                          -signoff-history shows the sign-offs on it.
                           A job map covers what was sent; it cannot show
                           a step that was never sent
   -policy FILE            check a policy document against the policy
@@ -43,10 +46,10 @@ FLAGS
                           policy: check the account's policy document as
                           -policy checks the key's, and run its rules on the
                           sealed inputs. An allowed run must be allowed by
-                          both. The account policy is the customer's;
-                          Verdifax did not write, review or approve it
                           both, and a record's AI review must apply the
-                          contradiction choice the fired rule makes
+                          contradiction choice the fired rule makes. The
+                          account policy is the customer's; Verdifax did
+                          not write, review or approve it
   -aivp-traces DIR        with -job, a folder holding the trace of every step
                           whose AI review ran, as <step>.txt for the step's
                           <step>.json; each must re-check as -aivp-trace
@@ -75,7 +78,9 @@ FLAGS
                           oldest first, and, when it ends with Verdifax's
                           head statement, report it complete as of the
                           statement's time on the public log and its age.
-                          Runs alone with no record
+                          Runs alone with no record. With -job, each step
+                          whose rule requires a sign-off is checked against
+                          the sign-offs on its own result the history holds
   -signoff-head-max-age D with -signoff-history, the oldest the history's
                           head statement may be (default 24h; for example
                           72h): an older head fails, so fetch the history
@@ -101,7 +106,7 @@ FLAGS
                           own public-log entry, which must verify offline
                           and be signed by the same key; the key's period
                           is judged by its log time. Required except for
-                          the 132 statements served before logging began
+                          the 279 statements served before logging began
   -copy-token TOKEN       with -copy-statement, the token of the public
                           link the record was fetched from
   -copy-signoff FILE      with -copy-statement, the sign-off file served
@@ -190,16 +195,23 @@ FLAGS
                           deployment, not the Verdifax API; exempts it
                           from the rules that receipts dated from run
                           241 on must carry a public-log anchor and
-                          from run 242 on must seal anchor_required
-  -show-evidence-summary  print a one-glance maturity summary (real vs
-                          scaffold counts, Rekor anchor status, PoTE
-                          preimage version, strict-mode gate) and exit
+                          from run 242 on must seal anchor_required.
+                          With -job, it also exempts a deleted step's
+                          tombstone from the rule that one written since
+                          the Verdifax API began writing
+                          verdifax.run-deletion.v2 must be v2
+  -show-evidence-summary  run every check, then print a one-glance
+                          maturity summary (real vs scaffold counts, Rekor
+                          anchor status, PoTE preimage version, strict-mode
+                          gate) in place of the full report; the exit code
+                          is the one the full report would give
   -tamper-test            change every value of the record one at a
                           time, delete every key holding a value, remove
                           and append list items and add unknown keys,
                           and report any change the verifier accepts and
                           which checks caught the rest; exit 0 only if
-                          every change fails verification
+                          every change fails verification. Takes only
+                          -recompute-hashes and -json
   -keys                   print every key this verifier trusts, one per
                           line: the log-signing keys and the copy-statement
                           key, each with fingerprint, name, when it is
@@ -210,12 +222,21 @@ FLAGS
 EXIT
   0  all checks passed
   1  one or more checks failed, or the record is not anchored and
-     -allow-unanchored was not passed (or -strict + scaffold)
-  2  could not parse the input
+     -allow-unanchored was not passed (or -strict + scaffold), or
+     the input is not well-formed JSON or is JSON that strict
+     reading refuses as ambiguous
+  2  the input could not be read (a missing or empty file, nothing
+     on stdin, a failed download), it is JSON but not a bundle or
+     receipt, or a flag was given that does not apply to it
   3  every check passed, but the public-log anchor covers only part
      of the record, or with -job the job has no final step or a
-     deleted step, and -allow-partial was not passed
+     deleted step, or with -signals (a feed, a response-time report
+     or a summary) an event has no public-log entry of its own and
+     only a later event's entry commits it, and -allow-partial was
+     not passed
   4  every check passed and the complete record is anchored, but its
      rule requires a person's sign-off and no sign-offs were given
-     (ANCHORED, SIGN-OFF NOT SHOWN), and -strict-signoff was not passed`)
+     (ANCHORED, SIGN-OFF NOT SHOWN), and -strict-signoff was not passed;
+     with -job, nothing failed and one or more steps read so (SIGN-OFF
+     NOT SHOWN), whatever the map alone shows`)
 }

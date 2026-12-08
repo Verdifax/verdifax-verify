@@ -5,7 +5,10 @@ package main
 // A customer can register a public key and sign each request on its own
 // machine, so Verdifax never holds the private key. The record seals the
 // signature in nrep.request_signature. This file rebuilds the signed bytes
-// from the envelope's own values and runs ed25519.Verify.
+// from the envelope's own values and runs ed25519.Verify. Where the record
+// seals payload_text_hash, the hash of the exact payload text the signer
+// sent, it stands in for the envelope's payload_hash, which is the hash of
+// the payload in canonical form and differs for JSON not written in it.
 //
 // The key comes from the record, so a passing check alone is consistency.
 // --signer-key is what names the signer: it fails unless the record carries
@@ -18,6 +21,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -37,6 +41,10 @@ type RequestSignatureCheck struct {
 	// RequestMatched is true only after --request matched it.
 	BodyHash       string `json:"body_hash,omitempty"`
 	RequestMatched bool   `json:"request_matched,omitempty"`
+	// PayloadTextHash is the hash of the exact payload text the signature
+	// covers, when the record seals it; --request checks the payload text
+	// of the request file against it.
+	PayloadTextHash string `json:"payload_text_hash,omitempty"`
 }
 
 func requestSignatureFailure(key, reason string) RequestSignatureCheck {
@@ -71,6 +79,14 @@ func checkRequestSignature(sig *artifacts.RequestSignature, fields artifacts.Sea
 	if nonce, nonceErr := hex.DecodeString(sig.Nonce); nonceErr != nil || len(nonce) != 16 {
 		return requestSignatureFailure(sig.PublicKey, "the nonce is not 32 hex characters")
 	}
+	if sig.PayloadTextHash != "" && !lowerHex64(sig.PayloadTextHash) {
+		return requestSignatureFailure(sig.PublicKey, "payload_text_hash is not 64 lowercase hex characters")
+	}
+	// The signer signed the hash of the payload text it sent. A record that
+	// seals that hash is checked with it, so a JSON payload not written in
+	// canonical form verifies; one that does not is checked with the
+	// envelope's payload hash, as before.
+	fields.PayloadHash = sig.SignedPayloadHash(fields.PayloadHash)
 	var preimage []byte
 	switch sig.Version {
 	case "":
@@ -90,7 +106,36 @@ func checkRequestSignature(sig *artifacts.RequestSignature, fields artifacts.Sea
 	if !ed25519.Verify(pub, preimage, raw) {
 		return requestSignatureFailure(sig.PublicKey, "the signature does not match this run's request")
 	}
-	return RequestSignatureCheck{Performed: true, Match: true, PublicKey: sig.PublicKey, BodyHash: sig.BodyHash}
+	return RequestSignatureCheck{Performed: true, Match: true, PublicKey: sig.PublicKey, BodyHash: sig.BodyHash, PayloadTextHash: sig.PayloadTextHash}
+}
+
+// lowerHex64 reports 64 lowercase hex characters.
+func lowerHex64(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for _, ch := range s {
+		if (ch < '0' || ch > '9') && (ch < 'a' || ch > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// requestPayloadText returns the payload text inside a signed request, as
+// the server reads it: payload_text, else payload.
+func requestPayloadText(signed []byte) (string, error) {
+	var req struct {
+		Payload     string `json:"payload"`
+		PayloadText string `json:"payload_text"`
+	}
+	if err := json.Unmarshal(signed, &req); err != nil {
+		return "", err
+	}
+	if req.PayloadText != "" {
+		return req.PayloadText, nil
+	}
+	return req.Payload, nil
 }
 
 // applyRequestFile compares the reader's copy of the signed request with the
@@ -114,6 +159,15 @@ func applyRequestFile(c *RequestSignatureCheck, signed []byte) {
 		c.Reason = "the request file is not the request this signature covers"
 		return
 	}
+	if c.PayloadTextHash != "" {
+		text, textErr := requestPayloadText(signed)
+		textSum := sha256.Sum256([]byte(text))
+		if textErr != nil || hex.EncodeToString(textSum[:]) != c.PayloadTextHash {
+			c.Match = false
+			c.Reason = "the payload text inside the request file does not hash to the payload_text_hash the record seals"
+			return
+		}
+	}
 	c.RequestMatched = true
 }
 
@@ -124,14 +178,21 @@ func applySignerKey(r *Report, want string) {
 	switch {
 	case !c.Performed:
 		*c = requestSignatureFailure("", "--signer-key was given but the run carries no request signature")
-		r.AllPassed = false
+		failRecord(r)
 	case c.Match && c.PublicKey == want:
 		c.KeyPinned = true
 	case c.Match:
 		c.Match = false
 		c.Reason = "the request was signed by a different key than --signer-key"
-		r.AllPassed = false
+		failRecord(r)
 	}
+}
+
+// failRecord marks a record failed in every field a reader may gate on, so
+// all_passed, verdict_tier and record_coverage never disagree with the exit
+// code.
+func failRecord(r *Report) {
+	r.AllPassed, r.VerdictTier, r.RecordCoverage = false, "FAILED", "failed"
 }
 
 // applyReceiptSignerKey pins the reader's key against a receipt's signature.

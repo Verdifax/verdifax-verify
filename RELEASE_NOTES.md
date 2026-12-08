@@ -2,6 +2,101 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.46.0: jobs held to sign-offs, run-deletion v2, and stricter command lines
+
+Jobs:
+
+- `--job` holds each step to its rule's sign-off requirement, as a record
+  checked alone is. When nothing failed and one or more steps read
+  ANCHORED, SIGN-OFF NOT SHOWN, the job reads SIGN-OFF NOT SHOWN
+  (`SIGNOFF_NOT_SHOWN` in JSON), exit 4, which `--allow-partial` does not
+  change. The report names each such step (`signoff_not_shown_steps`) and
+  gives what the map alone shows (`map_verdict`). A failure anywhere still
+  reads FAILED, exit 1. Before, `--job` did not apply the sign-off
+  requirement.
+- `--job` takes `--signoff-history FILE` and `--signoff-head-max-age`. Each
+  step that needs a sign-off is checked against the sign-offs on its own
+  result in the account's history: an approval in force passes, and a
+  rejection in force, or no decision on that result, fails, exit 1. A
+  history that does not verify fails the job. Before, `--job` refused both
+  flags.
+- Tombstones in the `verdifax.run-deletion.v2` format are read. They say
+  how the deleted run ended, in `job_links.ends`: `record` (a completed
+  run), `stopped` (a refused or halted run) or `failed` (a run that ended
+  in a failure receipt). A deleted step is held to the rules of a live
+  one: only a completed final step closes the job, a deleted stopped run
+  closes nothing, and a deleted failure receipt is set apart from the
+  job's steps. A v2 tombstone without `ends`, a v1 tombstone with it, or
+  any other value fails. A v1 tombstone is read as before, so older jobs
+  keep their verdicts.
+- With `--signals`, a v2 tombstone whose `ends` disagrees with the run's
+  own event in the feed fails.
+- This release can hold a v1 job-step tombstone written after a set time
+  to v2, unless `--self-hosted-receipt` is given. That time is not set in
+  v0.46.0, so no tombstone is held to it.
+
+Records:
+
+- `request_signature.payload_text_hash`: when a record carries it, the
+  request signature is checked over the hash of the payload text the
+  client signed, in place of the envelope's `payload_hash` of its
+  canonical form, so a signed request whose JSON payload was not in
+  canonical form verifies. The value must be 64 lowercase hex characters,
+  and with `--request FILE` the payload text in the file must hash to it.
+  A record without the field is checked and hashed as before.
+- A receipt that holds both a key decision and an account decision, and
+  stopped because a review was required, is judged across both decisions,
+  as the server stops it: it fails only when every deciding rule was run
+  again and none requires a review. Before, a stop that the account's rule
+  required failed when the key's built-in rule required none.
+- A sign-off history that holds only an interrupted entry, and no
+  sign-offs, verifies. Before, it failed with "holds no sign-offs".
+- A record whose job block is malformed (previous hashes unsorted or
+  repeated, or a bad `job_id`) fails, exit 1. Before, it could pass.
+- A record whose `formal_verification.kind` this verifier does not know
+  fails, instead of being read with a guessed layout.
+- The AI review block's `trace_hash` must be 64 lowercase hex characters,
+  the form the server writes. Before, only its length was checked.
+- The AI review's contradiction check lowercases a dotted capital I
+  (U+0130) as the review engine does, so both find the same
+  contradictions.
+
+Command line:
+
+- An empty input file exits 2 and says it is empty. Input that is not
+  well-formed JSON fails, exit 1, with "the input is not well-formed
+  JSON". Before, both were reported as ambiguous JSON.
+- A record piped on stdin beside a history flag is checked with that
+  history. Before, the history was checked alone and the piped record was
+  skipped.
+- Flags that do not apply are refused, exit 2, instead of being ignored:
+  `--aivp-traces` outside `--job`; with `--tamper-test`, any flag but
+  `--recompute-hashes` and `--json`; with `--signals`, the record flags;
+  with a history checked alone, any flag but `--json`, the history flags
+  and `--signoff-head-max-age`, or a second history. `--version`, `--keys`
+  and `--log-keys` still print and exit 0 without running any check.
+- A wrong `--signer-key` or `--request` file sets `verdict_tier` to
+  FAILED and `record_coverage` to failed, beside `all_passed` false.
+  Before, on an audit bundle, those two fields kept the values the other
+  checks gave, such as VERIFIED_ANCHORED for an anchored record, while
+  `all_passed` read false.
+- `--show-evidence-summary` sets its verdict line from the exit code the
+  run gives, and its JSON adds `exit_code` and `verdict`. A record whose
+  only shortfall is a sign-off not shown reads as that, not as a
+  cryptographic mismatch. The help says the summary is printed in place
+  of the full report.
+- `--tamper-test --json` prints one JSON object when the record itself
+  fails (`"tested": false`, with the reason). Before, it printed plain
+  text.
+- Under `--strict`, the verdict line of a record whose sign-off is not
+  shown states exit code 1, the code the run gives.
+- The report header names the build's own version, so a test build is
+  named as one.
+- Help text: the pinned hosted-copy statements are 279, not 132; exit 3
+  also covers a feed, response-time report or summary in which an event
+  has no public-log entry of its own and only a later event's entry
+  commits it; the `-account-policy` help reads in order.
+
 ### v0.45.0: a refused final step no longer closes a job
 
 - A job's final step closes the job only when its record is a completed

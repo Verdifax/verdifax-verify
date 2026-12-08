@@ -79,8 +79,20 @@ func alphanumeric(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.Is(unicode.Other_Alphabetic, r)
 }
 
+// engineLower is Rust's str::to_lowercase, which the engine uses: Go's
+// strings.ToLower applies each character's simple lowercase mapping, and
+// Rust applies the full mapping. The two differ in one unconditional case,
+// the dotted capital I (U+0130), which Rust turns into "i" followed by
+// U+0307 COMBINING DOT ABOVE and Go into a plain "i". U+0307 is not
+// alphanumeric, so the engine splits a word there. (Rust's other special
+// case, a final capital sigma, lowercases to another letter and never
+// changes whether a word equals one of the ASCII terms.)
+func engineLower(text string) string {
+	return strings.ToLower(strings.ReplaceAll(text, "\u0130", "i\u0307"))
+}
+
 func containsTerm(text, term string) bool {
-	for _, word := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !alphanumeric(r) }) {
+	for _, word := range strings.FieldsFunc(engineLower(text), func(r rune) bool { return !alphanumeric(r) }) {
 		if word == term {
 			return true
 		}

@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.45.0"
+const Version = "0.46.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -212,6 +212,10 @@ type Report struct {
 	// requirement is applied, so the verdict can name the requirement
 	// as the reason when it is the only failure.
 	passedExceptRequirement bool
+	// strictScaffoldExit says a record whose required sign-off was not
+	// shown exits 1 because --strict fails its scaffold flags, so the
+	// report does not promise exit code 4.
+	strictScaffoldExit bool
 }
 
 // options are the command-line flags. They are defined on a FlagSet so
@@ -275,7 +279,7 @@ func defineFlags(fs *flag.FlagSet) options {
 		showVersion:       fs.Bool("version", false, "print version and exit"),
 		showLogKeys:       fs.Bool("log-keys", false, "the same as --keys: print every key this verifier trusts, then exit"),
 		showKeys:          fs.Bool("keys", false, "print every key this verifier trusts, one per line: the log-signing keys and the copy-statement key, each with its fingerprint, name, when it is accepted, custody, purpose and first use, then exit"),
-		selfHosted:        fs.Bool("self-hosted-receipt", false, "the receipt was issued by a test or self-hosted deployment that does not anchor receipts on the public log, not by the Verdifax API; exempts it from the rules that receipts dated from run 241 on must carry a public-log anchor and receipts dated from run 242 on must seal anchor_required"),
+		selfHosted:        fs.Bool("self-hosted-receipt", false, "the receipt was issued by a test or self-hosted deployment that does not anchor receipts on the public log, not by the Verdifax API; exempts it from the rules that receipts dated from run 241 on must carry a public-log anchor and receipts dated from run 242 on must seal anchor_required; with --job, it also exempts a deleted step's tombstone from the rule that one written since the Verdifax API began writing verdifax.run-deletion.v2 must be v2"),
 		policyFile:        fs.String("policy", "", "a policy document (JSON) to check against the policy decision the record or receipt seals: its hashes and sealed identity must match, and where the run sealed the inputs the rules read, this tool runs the rules itself and must reach the same rule and outcome, or verification fails"),
 		signerKeyFile:     fs.String("signer-key", "", "a file holding the base64 Ed25519 public key you expect signed the request; fails unless the record carries a valid request signature from that key"),
 		requestFile:       fs.String("request", "", "a file holding the exact signed request; passes only if the record's version 2 signature covers those bytes"),
@@ -298,17 +302,17 @@ func defineFlags(fs *flag.FlagSet) options {
 		summaryHead:       fs.String("summary-head", "", "with --summary, the summary's feed head statement (GET /account/summaries/{id}/head), when the feed page given does not end with it"),
 		signOffHeadMaxAge: fs.String("signoff-head-max-age", "24h", "with --signoff-history, the oldest the history's head statement may be, as a duration such as 24h or 72h: its time on the public log is shown with its age, and a head older than this fails, since a later sign-off has had that long to exist unseen; fetch the history again, or raise the limit"),
 		feedHeadMaxAge:    fs.String("feed-head-max-age", "24h", "with --signals, the oldest the feed's head statement may be, as a duration such as 24h or 72h: its time on the public log is shown with its age, and a head older than this fails, since a later event has had that long to exist unseen; fetch the feed again, or raise the limit"),
-		signOffHistory:    fs.String("signoff-history", "", "a JSON list of an account's sign-offs, oldest first: every sign-off and link must verify, in one account; runs alone with no record"),
+		signOffHistory:    fs.String("signoff-history", "", "a JSON list of an account's sign-offs, oldest first: every sign-off and link must verify, in one account; runs alone with no record; with --job, each step whose rule requires a sign-off is checked against the sign-offs on its own result the history holds"),
 		copyStatement:     fs.String("copy-statement", "", "with --copy-token, the X-Verdifax-Hosted-Copy-Statement header a hosted copy of a hardware-attested record was served with: its signature must verify with the copy-statement key this verifier pins, within that key's period, it must keep a copy under that token, the record's SHA-256 and run must be the ones it states, and the record must be of the kind it names (a receipt or a bundle)"),
 		copySignOff:       fs.String("copy-signoff", "", "with --copy-statement, the sign-off file served at the same link (signoff.json): its SHA-256 must be the one the statement names, or verification fails; when the statement names one and this is not given, --strict-signoff fails the record and without it the report says the file was not checked"),
-		copyAnchor:        fs.String("copy-anchor", "", "with --copy-statement, the X-Verdifax-Hosted-Copy-Anchor header served beside it: the statement's own public-log entry, which must verify offline, name the statement's SHA-256 and be signed by the same copy-statement key; the key's period is judged by that entry's log time. Required for every statement except the 132 served before statements were logged"),
+		copyAnchor:        fs.String("copy-anchor", "", "with --copy-statement, the X-Verdifax-Hosted-Copy-Anchor header served beside it: the statement's own public-log entry, which must verify offline, name the statement's SHA-256 and be signed by the same copy-statement key; the key's period is judged by that entry's log time. Required for every statement except the 279 served before statements were logged"),
 		copyToken:         fs.String("copy-token", "", "with --copy-statement, the token of the public link the record was fetched from (the part after /public/runs/)"),
 		strictHardware:    fs.Bool("strict-hardware", false, "fail a hardware-attested record whose AMD SEV-SNP report has debug on (the host could read the machine's memory) or whose launch measurement is not guest firmware Verdifax pins; without this flag both are stated on the record's hardware line and do not fail it"),
 		strictSignOff:     fs.Bool("strict-signoff", false, "fail (exit 1) a record whose rule requires a person's sign-off when no sign-offs are given; without this flag such a record, if every other check passes, reads ANCHORED, SIGN-OFF NOT SHOWN and exits 4"),
 		jobFolder:         fs.String("job", "", "a folder of one job's records: check each record, then the map of links between them; a step whose record was deleted is given as its tombstone (the run.deleted event's entry), which stands for the record hash it seals and whose sealed job links are checked as a present step's, and the job then reads complete except the deleted steps"),
-		tamperTest:        fs.Bool("tamper-test", false, "change every value one at a time, delete every key holding a value, remove and append list items and add unknown keys, and report any change the verifier accepts and which checks caught the rest; exit 0 only if every change fails"),
+		tamperTest:        fs.Bool("tamper-test", false, "change every value one at a time, delete every key holding a value, remove and append list items and add unknown keys, and report any change the verifier accepts and which checks caught the rest; exit 0 only if every change fails; takes only --recompute-hashes and --json"),
 		recomputeHashes:   fs.Bool("recompute-hashes", false, "with --tamper-test, play a forger who rewrites the whole record: after each change, recompute every hash the record itself determines, and count a change as stopped only when a check no rewrite can satisfy catches it (the public-log entries, their signer and timestamps, the actor signature or AMD's report signature)"),
-		showEvidence:      fs.Bool("show-evidence-summary", false, "print a one-glance maturity summary (real vs scaffold counts, Rekor anchor status, PoTE preimage version, strict-mode gate disposition) and exit; combine with --json for machine-readable form"),
+		showEvidence:      fs.Bool("show-evidence-summary", false, "run every check, then print a one-glance maturity summary (real vs scaffold counts, Rekor anchor status, PoTE preimage version, strict-mode gate disposition) in place of the full report, with the exit code the full report would give; combine with --json for machine-readable form"),
 	}
 }
 
@@ -343,10 +347,45 @@ func main() {
 	if *o.jobFolder != "" {
 		os.Exit(runJobMode(o, *jsonOutput, *allowPartial, *allowUnanchored, *selfHosted))
 	}
-	if *o.policyHistory != "" && flag.NArg() == 0 {
+	if flagSet("aivp-traces") {
+		fmt.Fprintln(os.Stderr, "verdifax-verify: --aivp-traces applies only with --job; to check one record's AI review trace, use --aivp-trace")
+		os.Exit(2)
+	}
+	if flagSet("signoff-head-max-age") && *o.signOffHistory == "" {
+		fmt.Fprintln(os.Stderr, "verdifax-verify: --signoff-head-max-age applies only with --signoff-history")
+		os.Exit(2)
+	}
+	// The modes that run alone take only their own flags: any other flag
+	// is refused, never ignored. A feed runs alone; a history runs alone
+	// only when no record is given, as a path or piped on stdin.
+	if *o.signals != "" {
+		if refused := flagsOutside(signalsModeFlags...); len(refused) > 0 {
+			fmt.Fprintf(os.Stderr, "verdifax-verify: --signals checks a feed file and runs alone; %s %s not apply to it\n", strings.Join(refused, " and "), doVerb(refused))
+			os.Exit(2)
+		}
+	}
+	historyAlone := ""
+	if *o.signals == "" && (*o.policyHistory != "" || *o.accountHistory != "" || *o.signOffHistory != "") && !recordGiven() {
+		var given []string
+		for _, name := range []string{"policy-history", "account-policy-history", "signoff-history"} {
+			if flagSet(name) {
+				given = append(given, "--"+name)
+			}
+		}
+		allowed := []string{"json", "policy-history", "account-policy-history", "signoff-history", "signoff-head-max-age"}
+		if refused := flagsOutside(allowed...); len(given) > 1 || len(refused) > 0 {
+			if len(given) > 1 {
+				refused = given
+			}
+			fmt.Fprintf(os.Stderr, "verdifax-verify: with no record, each history runs alone with only --json (and --signoff-head-max-age for --signoff-history); %s %s not apply, so give the record they are checked against or leave them out\n", strings.Join(refused, " and "), doVerb(refused))
+			os.Exit(2)
+		}
+		historyAlone = strings.TrimPrefix(given[0], "--")
+	}
+	if historyAlone == "policy-history" {
 		os.Exit(runPolicyHistoryMode(*o.policyHistory, *jsonOutput))
 	}
-	if *o.accountHistory != "" && flag.NArg() == 0 {
+	if historyAlone == "account-policy-history" {
 		os.Exit(runAccountHistoryMode(*o.accountHistory, *jsonOutput))
 	}
 	if (*o.signalsAfter != "" || *o.ownerRequestKey != "" || *o.signalsPolicy != "" || flagSet("feed-head-max-age")) && *o.signals == "" {
@@ -363,10 +402,6 @@ func main() {
 	}
 	if (*o.copyStatement == "") != (*o.copyToken == "") {
 		fmt.Fprintln(os.Stderr, "verdifax-verify: --copy-statement and --copy-token are given together")
-		os.Exit(2)
-	}
-	if flagSet("signoff-head-max-age") && *o.signOffHistory == "" {
-		fmt.Fprintln(os.Stderr, "verdifax-verify: --signoff-head-max-age applies only with --signoff-history")
 		os.Exit(2)
 	}
 	for _, limit := range []struct {
@@ -397,7 +432,7 @@ func main() {
 	case *o.signals != "":
 		os.Exit(runSignalsMode(*o.signals, *o.signalsAfter, *o.ownerRequestKey, *o.signalsPolicy, *jsonOutput, *allowPartial))
 	}
-	if *o.signOffHistory != "" && flag.NArg() == 0 && *o.signOff == "" {
+	if historyAlone == "signoff-history" {
 		os.Exit(runSignOffHistoryMode(*o.signOffHistory, *jsonOutput))
 	}
 
@@ -416,6 +451,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "verdifax-verify: --recompute-hashes only applies with --tamper-test")
 		os.Exit(2)
 	}
+	// The tamper test judges every change with the default checks, so a
+	// flag that would change the verdict is refused, never ignored.
+	if *tamperTest {
+		if refused := flagsOutside("tamper-test", "recompute-hashes", "json"); len(refused) > 0 {
+			fmt.Fprintf(os.Stderr, "verdifax-verify: --tamper-test takes only --recompute-hashes and --json; %s %s not apply to it\n", strings.Join(refused, " and "), doVerb(refused))
+			os.Exit(2)
+		}
+	}
 	// Round 45 (R82): a flag that does not apply to this kind of input
 	// is refused, never ignored.
 	inputKind := inputBundle
@@ -433,6 +476,9 @@ func main() {
 		}
 		doc, docErr := artifacts.DecodeReceiptStrict(data)
 		if errors.Is(docErr, artifacts.ErrNotStrictJSON) {
+			if malformed := malformedJSON(data); malformed != nil {
+				docErr = malformed
+			}
 			reportAmbiguousJSON(docErr, "receipt", *jsonOutput)
 			os.Exit(1)
 		}
@@ -490,6 +536,7 @@ func main() {
 				rr.VerdictTier, rr.AllPassed, rr.Reason = "FAILED", false, rr.CopyStatement.Reason
 			}
 		}
+		applyReviewRequiredHalt(rr)
 		applyReviewSetupHalt(rr)
 		if *jsonOutput {
 			emitReceiptJSON(rr)
@@ -506,6 +553,10 @@ func main() {
 		// An ambiguous bundle is a failed verification, not unreadable
 		// input: other readers would see different values than this
 		// tool checks. Report it as FAILED, exit 1, like any forgery.
+		// JSON that is not well-formed fails the same way, and says so.
+		if malformed := malformedJSON(data); malformed != nil {
+			err = malformed
+		}
 		reportAmbiguousJSON(err, "bundle", *jsonOutput)
 		os.Exit(1)
 	}
@@ -560,7 +611,7 @@ func main() {
 		}
 		applyRequestFile(&report.RequestSignature, signed)
 		if !report.RequestSignature.RequestMatched {
-			report.AllPassed = false
+			failRecord(report)
 		}
 	}
 
@@ -571,29 +622,27 @@ func main() {
 		}
 	}
 
+	passedBeforeSignOff := report.AllPassed
 	notShown := finishSignOffNotShown(report, *o.strictSignOff)
+	code := recordExitCode(report, notShown, *strictMode, *allowUnanchored, *allowPartial)
+	report.strictScaffoldExit = notShown && code == 1
 
 	// --show-evidence-summary short-circuits the normal output paths so
 	// CPTOs / reviewers / CI scripts can get a one-glance read on the
 	// bundle's maturity posture without parsing the full hash-by-hash
 	// report. Exit code semantics still apply (non-zero on failed
 	// verification, or on --strict + scaffold) so the flag composes
-	// naturally with CI pipelines that already gate on verdifax-verify.
+	// naturally with CI pipelines that already gate on verdifax-verify,
+	// and the summary's verdict line says what the exit code says.
 	if *showEvidence {
 		summary := buildEvidenceSummary(bundle, report, *strictMode)
+		settleEvidenceSummary(&summary, report, code, passedBeforeSignOff, *allowUnanchored, *allowPartial)
 		if *jsonOutput {
 			_ = json.NewEncoder(os.Stdout).Encode(summary)
 		} else {
 			printEvidenceSummary(summary)
 		}
-		exitSignOffNotShownIf(notShown, report, *strictMode)
-		if exitShouldFail(report, *strictMode, *allowUnanchored) {
-			os.Exit(1)
-		}
-		if partialCoverageExit(report, *allowPartial) {
-			os.Exit(exitPartialCoverage)
-		}
-		return
+		os.Exit(code)
 	}
 
 	if *jsonOutput {
@@ -601,14 +650,26 @@ func main() {
 	} else {
 		printHumanReport(bundle, report)
 	}
+	os.Exit(code)
+}
 
-	exitSignOffNotShownIf(notShown, report, *strictMode)
-	if exitShouldFail(report, *strictMode, *allowUnanchored) {
-		os.Exit(1)
+// recordExitCode is the exit code of a record's check, in the order the
+// rules apply: a required sign-off not shown exits 4 (1 under --strict with
+// scaffold flags), then any failure or an unanchored record without
+// --allow-unanchored exits 1, then partial coverage without --allow-partial
+// exits 3.
+func recordExitCode(r *Report, notShown, strict, allowUnanchored, allowPartial bool) int {
+	switch {
+	case notShown && strict && r.HasScaffold:
+		return 1
+	case notShown:
+		return exitSignOffNotShown
+	case exitShouldFail(r, strict, allowUnanchored):
+		return 1
+	case partialCoverageExit(r, allowPartial):
+		return exitPartialCoverage
 	}
-	if partialCoverageExit(report, *allowPartial) {
-		os.Exit(exitPartialCoverage)
-	}
+	return 0
 }
 
 // exitPartialCoverage is the exit code of a record that passes every
@@ -639,18 +700,6 @@ func finishSignOffNotShown(r *Report, strict bool) bool {
 	}
 	r.AllPassed, r.VerdictTier = false, "ANCHORED_SIGNOFF_NOT_SHOWN"
 	return true
-}
-
-// exitSignOffNotShownIf ends the run with exitSignOffNotShown for such a
-// record, unless --strict asks scaffold flags to fail it.
-func exitSignOffNotShownIf(notShown bool, r *Report, strict bool) {
-	if !notShown {
-		return
-	}
-	if strict && r.HasScaffold {
-		os.Exit(1)
-	}
-	os.Exit(exitSignOffNotShown)
 }
 
 // partialCoverageExit reports whether a record that did not fail must
@@ -735,6 +784,43 @@ type EvidenceSummary struct {
 	HashesAllMatch   bool   `json:"hashes_all_match"`
 	StrictModeWanted bool   `json:"strict_mode_wanted"`
 	StrictModeGate   string `json:"strict_mode_gate"` // "pass" | "fail"
+	// ExitCode is the exit code of this run, and Verdict the verdict line
+	// that explains it, so the summary never reads pass beside a failing
+	// exit code or calls a sign-off not shown a cryptographic mismatch.
+	ExitCode int    `json:"exit_code"`
+	Verdict  string `json:"verdict,omitempty"`
+}
+
+// settleEvidenceSummary fills in what the run's exit code decides. A record
+// whose only shortfall is a required sign-off not shown has every hash
+// matching; its verdict says so, never a cryptographic mismatch.
+func settleEvidenceSummary(s *EvidenceSummary, r *Report, code int, passedBeforeSignOff, allowUnanchored, allowPartial bool) {
+	s.ExitCode = code
+	signOffOnly := r.SignOffNotShown && passedBeforeSignOff
+	if signOffOnly {
+		s.HashesAllMatch = true
+	}
+	checksPassed := r.AllPassed || signOffOnly
+	switch {
+	case code == 0 && !r.Anchored && allowUnanchored:
+		s.Verdict = "pass (every check passed; the record is not anchored on the public log, accepted by --allow-unanchored)"
+	case code == 0 && r.RecordCoverage != "complete_record_anchored" && allowPartial:
+		s.Verdict = "pass (every check passed; the anchor covers only part of the record, accepted by --allow-partial)"
+	case code == 0:
+		s.Verdict = "pass (all cryptographic checks verified)"
+	case code == exitPartialCoverage:
+		s.Verdict = "pass (every check passed, but the anchor covers only part of the record; exit 3 without --allow-partial)"
+	case code == exitSignOffNotShown:
+		s.Verdict = "sign-off not shown (every check passed and the complete record is anchored, but its rule requires a person's sign-off and no sign-offs were given; exit 4, or 1 with --strict-signoff)"
+	case s.StrictModeWanted && r.HasScaffold && checksPassed:
+		s.Verdict = "fail (--strict requested; cryptography passed, scaffold flags trip the strict gate by design)"
+	case signOffOnly:
+		s.Verdict = "fail (every other check passed, but its rule requires a person's sign-off and no sign-offs were given)"
+	case r.AllPassed && !r.Anchored:
+		s.Verdict = "fail (every check passed, but the record is not anchored on the public log; exit 1 without --allow-unanchored)"
+	default:
+		s.Verdict = "fail (a check failed; the bundle did not verify)"
+	}
 }
 
 func buildEvidenceSummary(b *artifacts.AuditBundle, r *Report, strictWanted bool) EvidenceSummary {
@@ -908,6 +994,10 @@ func printEvidenceSummary(s EvidenceSummary) {
 	//      failure. The bundle is still cryptographically valid.
 	//   3. fail (hash mismatch): a recomputed hash did not match the
 	//      stored value. This IS a cryptographic failure.
+	if s.Verdict != "" {
+		fmt.Printf("  Verdict:          %s\n", s.Verdict)
+		return
+	}
 	gate := s.StrictModeGate
 	switch {
 	case s.StrictModeGate == "pass" && s.RecordCoverage != "complete_record_anchored":
@@ -940,13 +1030,19 @@ func readInput() ([]byte, error) {
 		if readErr != nil {
 			return nil, fmt.Errorf("read failed: %w", readErr)
 		}
+		if len(bytes.TrimSpace(data)) == 0 {
+			return nil, fmt.Errorf("%s is empty, so there is no bundle or receipt to check", arg)
+		}
 		return data, nil
 	}
-	data, readErr := io.ReadAll(os.Stdin)
+	data, readErr := piped.data, piped.err
+	if !piped.read {
+		data, readErr = io.ReadAll(os.Stdin)
+	}
 	if readErr != nil {
 		return nil, fmt.Errorf("stdin read failed: %w", readErr)
 	}
-	if len(data) == 0 {
+	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, fmt.Errorf("no bundle provided (pass a file path, an https:// URL, or pipe to stdin; --help for usage)")
 	}
 	return data, nil
@@ -983,14 +1079,28 @@ var flagInputKinds = map[string]string{
 // runJobMode checks a folder of one job's records.
 func runJobMode(o options, asJSON, allowPartial, allowUnanchored, selfHosted bool) int {
 	allowed := map[string]bool{"job": true, "json": true, "allow-partial": true, "allow-unanchored": true,
-		"self-hosted-receipt": true, "signer-key": true, "aivp-traces": true}
+		"self-hosted-receipt": true, "signer-key": true, "aivp-traces": true, "signoff-history": true, "signoff-head-max-age": true}
 	var refused bool
 	flag.Visit(func(f *flag.Flag) { refused = refused || !allowed[f.Name] })
 	if refused || flag.NArg() > 0 {
 		fmt.Fprintln(os.Stderr, "verdifax-verify:", errJobFlags)
 		return 2
 	}
-	opts := jobOptions{allowUnanchored: allowUnanchored, selfHosted: selfHosted, traceDir: *o.aivpTraces}
+	opts := jobOptions{allowUnanchored: allowUnanchored, selfHosted: selfHosted, traceDir: *o.aivpTraces, tombstoneV2Since: runDeletionV2Since}
+	if flagSet("signoff-head-max-age") && *o.signOffHistory == "" {
+		fmt.Fprintln(os.Stderr, "verdifax-verify: --signoff-head-max-age applies only with --signoff-history")
+		return 2
+	}
+	if *o.signOffHistory != "" {
+		limit, limitErr := parseHeadMaxAge("signoff-head-max-age", *o.signOffHeadMaxAge)
+		if limitErr != nil {
+			fmt.Fprintln(os.Stderr, "verdifax-verify:", limitErr)
+			return 2
+		}
+		signOffHeadMaxAge = limit
+		history := checkSignOffHistory(readFlagFile("signoff-history", *o.signOffHistory))
+		opts.signOffHistory = &history
+	}
 	if *o.signerKeyFile != "" {
 		key, readErr := os.ReadFile(*o.signerKeyFile)
 		if readErr != nil {
@@ -1000,6 +1110,63 @@ func runJobMode(o options, asJSON, allowPartial, allowUnanchored, selfHosted boo
 		opts.signerKey = strings.TrimSpace(string(key))
 	}
 	return runJobCheck(*o.jobFolder, opts, asJSON, allowPartial)
+}
+
+// signalsModeFlags are the flags --signals takes: its own, the report modes
+// it runs (--response-times and --summary) and theirs, --json and
+// --allow-partial.
+var signalsModeFlags = []string{"signals", "signals-after", "owner-request-key", "signals-policy", "feed-head-max-age",
+	"response-times", "target", "from", "to", "summary", "summary-head", "json", "allow-partial"}
+
+// flagsOutside returns the flags given on the command line that are not in
+// allowed, sorted, each with its dashes.
+func flagsOutside(allowed ...string) []string {
+	ok := map[string]bool{}
+	for _, name := range allowed {
+		ok[name] = true
+	}
+	var refused []string
+	flag.Visit(func(f *flag.Flag) {
+		if !ok[f.Name] {
+			refused = append(refused, "--"+f.Name)
+		}
+	})
+	sort.Strings(refused)
+	return refused
+}
+
+// doVerb is "does" for one flag and "do" for several.
+func doVerb(flags []string) string {
+	if len(flags) == 1 {
+		return "does"
+	}
+	return "do"
+}
+
+// The record piped on stdin, read at most once: a history flag runs alone
+// only when no record is given, and a record piped in is given.
+var piped struct {
+	checked, read bool
+	data          []byte
+	err           error
+}
+
+// pipedRecord reads standard input when it is a pipe or a file, never a
+// terminal, and returns what it holds; readInput then uses the same bytes.
+func pipedRecord() []byte {
+	if !piped.checked {
+		piped.checked = true
+		if info, statErr := os.Stdin.Stat(); statErr == nil && info.Mode()&os.ModeCharDevice == 0 {
+			piped.read = true
+			piped.data, piped.err = io.ReadAll(os.Stdin)
+		}
+	}
+	return piped.data
+}
+
+// recordGiven reports a record given as a path or piped on stdin.
+func recordGiven() bool {
+	return flag.NArg() > 0 || len(bytes.TrimSpace(pipedRecord())) > 0
 }
 
 // flagSet reports a flag given on the command line.
@@ -1219,6 +1386,13 @@ func verify(b *artifacts.AuditBundle) *Report {
 	// facts a decision sealed repeat the attested context, and every new
 	// sealed fact has the form the server seals.
 	r.CrossChecks = append(r.CrossChecks, round64BundleProblems(b)...)
+	// A formal-verification label this verifier does not know names a
+	// layout it cannot check, so it refuses the record rather than guessing
+	// which layout was meant (spec 2.1.1). Every record Verdifax has sealed
+	// carries verdifax.formal_verification.v1 or no section.
+	if kind := b.FormalVerification.Kind; kind != "" && kind != artifacts.FormalVerificationKind {
+		r.CrossChecks = append(r.CrossChecks, fmt.Sprintf("formal_verification.kind is %q, a label this verifier does not know, so it refuses the record rather than guess its layout", truncate(kind, 80)))
+	}
 	r.Declared = declaredOfBundle(b)
 
 	// Roll-up.
@@ -1264,8 +1438,9 @@ func verify(b *artifacts.AuditBundle) *Report {
 	}
 	if job := b.Nrep.Job; job != nil {
 		if jobErr := job.Validate(); jobErr != nil {
-			r.AllPassed = false
-			r.RequestSignature.Reason = jobErr.Error()
+			// A job block that fails its own shape check fails the record,
+			// as a failed cross-check does, and the report says why.
+			r.CrossChecks = append(r.CrossChecks, jobErr.Error())
 		}
 	}
 	if r.RequestSignature.Performed && !r.RequestSignature.Match {
@@ -1574,7 +1749,7 @@ func mk(name, recorded, computed string, scaffold bool) HashCheck {
 
 func printHumanReport(b *artifacts.AuditBundle, r *Report) {
 	fmt.Println()
-	fmt.Println("verdifax-verify", Version, ", ", b.Kind)
+	fmt.Println("verdifax-verify", toolVersion(), ", ", b.Kind)
 	fmt.Println()
 	fmt.Println("Manifest hash:", b.ManifestHash)
 	fmt.Println("Bundle hash:  ", b.BundleHash)
@@ -1647,7 +1822,12 @@ func printHumanReport(b *artifacts.AuditBundle, r *Report) {
 		fmt.Printf("  its rule %q requires a sign-off by a person, and no sign-offs were given.\n", r.SignOffRequirement.Rule)
 		fmt.Println("  Pass --signoff with the run's sign-offs and --signoff-history with the")
 		fmt.Println("  account's whole history to show whether an approval is in force.")
-		fmt.Println("  Exit code 4; --strict-signoff fails it instead.")
+		if r.strictScaffoldExit {
+			fmt.Println("  Exit code 1, since --strict fails a record with scaffold flags; without")
+			fmt.Println("  --strict, exit code 4, and --strict-signoff fails it instead.")
+		} else {
+			fmt.Println("  Exit code 4; --strict-signoff fails it instead.")
+		}
 		printScaffoldList(r)
 	case r.AllPassed && !r.Anchored && r.RekorAnchor.Unverifiable:
 		fmt.Println("VERDICT: ⚠ SELF-CONSISTENT ONLY, NOT ANCHORED.")
@@ -1946,8 +2126,30 @@ func reportAmbiguousJSON(err error, what string, jsonOut bool) {
 		label = "  Receipt JSON:     "
 	}
 	fmt.Println(label + "✗ FAILED · " + strings.TrimPrefix(err.Error(), "invalid bundle JSON: "))
+	if errors.Is(err, errMalformedJSON) {
+		fmt.Println("VERDICT: ✗ FAILED, the " + what + " is not well-formed JSON, so it cannot be checked.")
+		return
+	}
 	fmt.Println("VERDICT: ✗ FAILED, the " + what + "'s JSON is ambiguous or carries unmodeled fields, so")
 	fmt.Println("         other readers would see values this tool did not check.")
+}
+
+// errMalformedJSON marks input that is not well-formed JSON at all, as
+// distinct from JSON that strict reading refuses as ambiguous.
+var errMalformedJSON = errors.New("the input is not well-formed JSON")
+
+// malformedJSON names input that is not one well-formed JSON value (a
+// cut-off file, a stray character), so its report says so rather than
+// calling it ambiguous. It still fails with exit 1, as the README states.
+func malformedJSON(data []byte) error {
+	if json.Valid(data) {
+		return nil
+	}
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return fmt.Errorf("%w: %v", errMalformedJSON, err)
+	}
+	return errMalformedJSON
 }
 
 // round64FlagsMisused says why the round 64 report flags were given where

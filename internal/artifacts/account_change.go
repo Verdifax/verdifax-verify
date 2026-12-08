@@ -25,6 +25,15 @@ const (
 	AccountChangeKind = "account_change"
 	// RunDeletionFormat is the format field of a run-deletion record.
 	RunDeletionFormat = "verdifax.run-deletion.v1"
+	// RunDeletionFormatV2 is the format of a job step's tombstone whose job
+	// links say how the deleted run ended (ends). It hashes as v1 with the
+	// value of ends right after the job links, before the feed link.
+	RunDeletionFormatV2 = "verdifax.run-deletion.v2"
+	// The values of ends: a completed run (its record), a refused or halted
+	// run (its receipt), and a run that ended in a failure receipt.
+	RunEndsRecord  = "record"
+	RunEndsStopped = "stopped"
+	RunEndsFailed  = "failed"
 	// RunDeletionKind is the leaf kind of its public-log entry.
 	RunDeletionKind = "run_deletion"
 
@@ -68,8 +77,13 @@ const (
 	OwnerChangeSignatureForm = "verdifax.owner-change-signature.v1"
 )
 
-// webhookValuePattern is the form of a webhook change's value.
-var webhookValuePattern = regexp.MustCompile(`^sha256=[0-9a-f]{64} kinds=(all|[a-z]+\.[a-z]+(,[a-z]+\.[a-z]+)*)$`)
+// webhookValuePattern is the form of a webhook change's value. Each kind is
+// two dot-separated names of lowercase words joined by underscores, as
+// signoff.target_passed is (D-owner-73).
+var webhookValuePattern = regexp.MustCompile(`^sha256=[0-9a-f]{64} kinds=(all|` + webhookKindPattern + `(,` + webhookKindPattern + `)*)$`)
+
+// webhookKindPattern is one event kind in a webhook change's value.
+const webhookKindPattern = `[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*`
 
 // WebhookValue is the value a webhook change seals and the owner signs: the
 // SHA-256 of the address exactly as stored, and its event kinds sorted and
@@ -341,6 +355,12 @@ type DeletedJobLinks struct {
 	PreviousRecordHashes []string `json:"previous_record_hashes,omitempty"`
 	ExternalPrevious     []string `json:"external_previous,omitempty"`
 	Final                bool     `json:"final,omitempty"`
+	// Ends (format v2) says how the deleted run ended: RunEndsRecord,
+	// RunEndsStopped or RunEndsFailed. Only a completed run's record closes
+	// a job, and a failure receipt is set apart from the job's steps, so a
+	// job is checked through a deleted step as through the live one. Empty
+	// on a v1 tombstone.
+	Ends string `json:"ends,omitempty"`
 }
 
 // fields are the links' values as they join the tombstone's hash, after a
@@ -351,7 +371,27 @@ func (l *DeletedJobLinks) fields() []string {
 	}
 	out := append([]string{"job_links", strconv.Itoa(len(l.PreviousRecordHashes))}, l.PreviousRecordHashes...)
 	out = append(append(out, strconv.Itoa(len(l.ExternalPrevious))), l.ExternalPrevious...)
-	return append(out, strconv.FormatBool(l.Final))
+	out = append(out, strconv.FormatBool(l.Final))
+	// A v2 tombstone appends the value of ends right after the group; a v1
+	// tombstone has none, so it hashes exactly as before.
+	if l.Ends != "" {
+		out = append(out, l.Ends)
+	}
+	return out
+}
+
+// IsRunDeletionFormat reports a format a run-deletion record may carry.
+func IsRunDeletionFormat(format string) bool {
+	return format == RunDeletionFormat || format == RunDeletionFormatV2
+}
+
+// Ends returns how the deleted run ended, as a v2 tombstone says; empty on a
+// v1 tombstone, which does not say.
+func (d *RunDeletion) Ends() string {
+	if d.JobLinks == nil {
+		return ""
+	}
+	return d.JobLinks.Ends
 }
 
 // ComputeHash returns the record's hash: every field but the hash and the
@@ -369,7 +409,7 @@ func (d *RunDeletion) ComputeHash() string {
 // from.
 func (d *RunDeletion) Validate() error {
 	switch {
-	case d.Format != RunDeletionFormat:
+	case !IsRunDeletionFormat(d.Format):
 		return errors.New("run deletion: unknown format")
 	case d.DecidedBy != DecidedByOwner && d.DecidedBy != DecidedByVerdifax:
 		return errors.New("run deletion: decided_by must be owner or verdifax_admin")
@@ -390,7 +430,13 @@ func (d *RunDeletion) Validate() error {
 	case !jobHashPattern.MatchString(d.DeletionHash):
 		return errors.New("run deletion: deletion_hash must be 64 lowercase hex characters")
 	}
+	if (d.Format == RunDeletionFormatV2) != (d.Ends() != "") {
+		return errors.New("run deletion: format " + d.Format + " does not match whether the job links say how the run ended")
+	}
 	if l := d.JobLinks; l != nil {
+		if l.Ends != "" && l.Ends != RunEndsRecord && l.Ends != RunEndsStopped && l.Ends != RunEndsFailed {
+			return errors.New("run deletion: ends must be record, stopped or failed")
+		}
 		if err := validateHashList("previous_record_hashes", l.PreviousRecordHashes, MaxJobPrevious); err != nil {
 			return errors.New("run deletion: " + err.Error())
 		}

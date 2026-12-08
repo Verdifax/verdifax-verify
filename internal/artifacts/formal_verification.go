@@ -1,5 +1,11 @@
 package artifacts
 
+// FormalVerificationKind identifies the extension section, as the
+// orchestrator's internal/artifacts/formal_verification.go names it. It is
+// the only layout this verifier knows; a record naming another is refused
+// rather than read as if it were this one.
+const FormalVerificationKind = "verdifax.formal_verification.v1"
+
 // RecomputeFormalVerificationHash derives the canonical hash of the
 // formal-verification record from its contents (everything except the
 // Hash field itself). Must stay byte-identical to the orchestrator's

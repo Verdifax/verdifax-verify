@@ -640,16 +640,38 @@ type RequestSignature struct {
 	Version      string `json:"version,omitempty"`
 	BodyHash     string `json:"body_hash,omitempty"`
 	AiOutputHash string `json:"ai_output_hash,omitempty"`
+
+	// PayloadTextHash is the lowercase hex SHA-256 of the exact payload text
+	// the server checked the signature against. The signer signs the hash
+	// of the text it sent; the envelope's payload_hash is the hash of the
+	// payload in canonical form, which differs for JSON not written in that
+	// form. When set, the signed bytes are rebuilt with it in place of the
+	// envelope's payload_hash. Absent on records sealed before it.
+	PayloadTextHash string `json:"payload_text_hash,omitempty"`
 }
 
 // fields is the signature's fixed form for hashing. A version 1 signature
-// keeps its four fields, so its records hash exactly as before.
+// keeps its four fields, so its records hash exactly as before; the payload
+// text hash joins under its own label only when present, so a signature
+// sealed without it hashes as before.
 func (r *RequestSignature) fields() []string {
 	out := []string{r.PublicKey, r.Signature, r.SignedAt, r.Nonce}
 	if r.Version != "" {
 		out = append(out, r.Version, r.BodyHash, r.AiOutputHash)
 	}
+	if r.PayloadTextHash != "" {
+		out = append(out, "payload_text_hash", r.PayloadTextHash)
+	}
 	return out
+}
+
+// SignedPayloadHash is the payload hash the signature covers: the payload
+// text hash when the record seals one, else the envelope's payload hash.
+func (r *RequestSignature) SignedPayloadHash(envelopePayloadHash string) string {
+	if r.PayloadTextHash != "" {
+		return r.PayloadTextHash
+	}
+	return envelopePayloadHash
 }
 
 // SectionHash digests the actor section, with the request signature and job

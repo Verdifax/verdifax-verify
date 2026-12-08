@@ -1129,14 +1129,30 @@ func runTamperTestJudged(w io.Writer, data []byte, judge tamperJudge, recompute 
 }
 
 func runTamperTestOutput(w io.Writer, data []byte, judge tamperJudge, recompute, asJSON bool) int {
+	mode := "tamper-test"
+	if recompute {
+		mode = "tamper-test --recompute-hashes"
+	}
+	// With --json every outcome is one JSON object on stdout, so a script
+	// reading it never meets a plain line.
+	notTested := func(reason string, code int) int {
+		if !asJSON {
+			fmt.Fprintln(w, reason)
+			return code
+		}
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		if encodeErr := enc.Encode(map[string]any{"mode": mode, "passed": false, "tested": false, "reason": reason}); encodeErr != nil {
+			return 2
+		}
+		return code
+	}
 	if !judge(data).accepted {
-		fmt.Fprintln(w, "TAMPER TEST: the record itself does not verify, so there is nothing to test.")
-		return 1
+		return notTested("TAMPER TEST: the record itself does not verify, so there is nothing to test.", 1)
 	}
 	o, ok := tamperRun(data, judge, recompute)
 	if !ok {
-		fmt.Fprintln(w, "verdifax-verify: tamper test: the record could not be decoded and re-encoded unchanged; no result")
-		return 2
+		return notTested("verdifax-verify: tamper test: the record could not be decoded and re-encoded unchanged; no result", 2)
 	}
 	failing := o.notStopped()
 	code := 0
@@ -1144,10 +1160,6 @@ func runTamperTestOutput(w io.Writer, data []byte, judge tamperJudge, recompute,
 		code = 1
 	}
 	if asJSON {
-		mode := "tamper-test"
-		if recompute {
-			mode = "tamper-test --recompute-hashes"
-		}
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		if encodeErr := enc.Encode(tamperReport{Mode: mode, Tried: o.tried, Unchanged: o.unchanged, Tiers: o.tierCount,

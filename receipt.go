@@ -418,6 +418,10 @@ func verifyReceiptDocumentWith(d *artifacts.ReceiptDocument, opts receiptOptions
 			}
 		}
 		keyGate.reviewCheck, keyGate.review = reviewCheck, haltReview
+		// The server halts for a missing required review when the key's rule
+		// or the account's requires one, so beside an account decision the
+		// halt is judged across both, never by the key's rule alone.
+		keyGate.jointReview = reviewCheck == "review-required-halt" && d.ReceiptContext.AccountPolicy != nil
 		rep.PolicyGate = checkBuiltIn(keyGate)
 		if policyFailed(rep.PolicyGate) {
 			return failEntry("the policy decision of the receipt fails: %s", rep.PolicyGate.Reason)
@@ -438,6 +442,9 @@ func verifyReceiptDocumentWith(d *artifacts.ReceiptDocument, opts receiptOptions
 		rep.AccountPolicyGate = accountGateOfReceipt(d.ReceiptContext, reviewCheck, haltReview)
 		if accountFailed(rep.AccountPolicyGate, nil) {
 			return failEntry("the account policy decision of the receipt fails: %s", rep.AccountPolicyGate.Reason)
+		}
+		if problem := reviewRequiredHaltProblem(rep.PolicyGate, rep.AccountPolicyGate); problem != "" {
+			return failEntry("the policy decision of the receipt fails: %s", problem)
 		}
 		if admitErr := admittedDecisionError(f.kind, "policy", rep.PolicyGate); admitErr != nil {
 			return failEntry("%v", admitErr)

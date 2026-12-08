@@ -287,13 +287,23 @@ func checkSignOffHistory(data []byte) SignOffCheck {
 		previous = s.SignOffHash
 		next++
 	}
-	if len(list) == 0 {
+	// The account is the first sign-off's; a history that holds only places
+	// skipped by interrupted records or restore gaps (an account whose first
+	// sign-off lost its log answer, for example) takes it from the first
+	// skip, and is a history of no sign-offs in force, not a failure.
+	var account string
+	switch {
+	case len(list) > 0:
+		account = list[0].ChainID
+	case len(skipAccounts) > 0:
+		account = skipAccounts[0]
+	default:
 		c.Reason = "the sign-off history holds no sign-offs"
 		return c
 	}
-	for _, account := range skipAccounts {
-		if account != list[0].ChainID {
-			c.Reason = fmt.Sprintf("a record that skips places belongs to %s, not to %s", account, list[0].ChainID)
+	for _, skipped := range skipAccounts {
+		if skipped != account {
+			c.Reason = fmt.Sprintf("a record that skips places belongs to %s, not to %s", skipped, account)
 			return c
 		}
 	}
@@ -305,9 +315,9 @@ func checkSignOffHistory(data []byte) SignOffCheck {
 	for i := range c.Entries {
 		c.Entries[i].Superseded = last[fmt.Sprintf("%s/%d", c.Entries[i].Target, c.Entries[i].RunID)] != i
 	}
-	c.OK, c.Account, c.list = true, list[0].ChainID, list
+	c.OK, c.Account, c.list = true, account, list
 	if head != nil {
-		if headErr := checkSignOffHead(head, list[0].ChainID, next-1, previous); headErr != nil {
+		if headErr := checkSignOffHead(head, account, next-1, previous); headErr != nil {
 			c.OK, c.Reason = false, headErr.Error()
 			return c
 		}
@@ -626,5 +636,45 @@ func printSignOffs(given, history *SignOffCheck) {
 		for _, g := range history.Gaps {
 			fmt.Printf("  %-18s%s\n", "Restore gap:", g)
 		}
+	}
+}
+
+// applyJobSignOffs gives a job step whose rule requires a sign-off the
+// sign-offs on its own result that the account's history holds, the way
+// --signoff and --signoff-history give them to a record checked alone. The
+// history is the account's whole chain, so the sign-offs on this result it
+// holds are every one there is as of its head statement: the same set the
+// check of a record alone requires the two files to agree on. A step with
+// none in the history has no decision in force.
+func applyJobSignOffs(r *Report, b *artifacts.AuditBundle, history *SignOffCheck) {
+	subject := signOffSubject{account: b.Nrep.AccountID, kind: artifacts.SignOffTargetRecord, runID: int64(b.RunID)}
+	if r.BundleAnchor.Match && b.BundleAnchor != nil {
+		subject.digest = b.BundleAnchor.AnchoredDigest
+	}
+	h := *history
+	var mine []artifacts.SignOff
+	for _, s := range history.list {
+		if s.ChainID == subject.account && namesSubject(s.Target, subject) == nil {
+			mine = append(mine, s)
+		}
+	}
+	given := &SignOffCheck{Checked: true, OK: true}
+	if len(mine) > 0 {
+		data, encodeErr := json.Marshal(mine)
+		if encodeErr != nil {
+			given = &SignOffCheck{Checked: true, Reason: "the sign-offs of this step could not be read from the history: " + encodeErr.Error()}
+		} else {
+			c := checkSignOffs(data, subject)
+			given = &c
+		}
+	}
+	if h.OK && given.OK {
+		if problem := historyDisagrees(*given, h, subject); problem != "" {
+			h.OK, h.Reason = false, problem
+		}
+	}
+	r.SignOffs, r.SignOffHistory = given, &h
+	if failed, _ := signOffFailed(given, &h); failed {
+		r.AllPassed, r.VerdictTier, r.RecordCoverage = false, "FAILED", "failed"
 	}
 }

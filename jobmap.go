@@ -29,6 +29,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Verdifax/verdifax-verify/internal/artifacts"
 )
@@ -40,6 +41,11 @@ type jobRecord struct {
 	Job    *artifacts.JobLink
 	Signer string
 	Reason string // why the record itself failed, if it did
+	// SignOffRule, for a record that passes every check with its complete
+	// record anchored, names the rule that requires a person's sign-off on
+	// its result when none was shown: the step reads as a record alone
+	// does, ANCHORED, SIGN-OFF NOT SHOWN, which is not a failure.
+	SignOffRule string
 	// Receipt is the kind of receipt this step is, empty for a record:
 	// a refused or halted run's receipt is a step that closes nothing, and
 	// a failure receipt is set apart from the job's steps.
@@ -79,13 +85,27 @@ type JobReport struct {
 	ToolVersion string         `json:"tool_version"`
 	JobID       string         `json:"job_id"`
 	Records     int            `json:"records"`
-	Verdict     string         `json:"verdict"` // COMPLETE, COMPLETE_EXCEPT_DELETED, OPEN or FAILED
+	Verdict     string         `json:"verdict"` // COMPLETE, COMPLETE_EXCEPT_DELETED, OPEN, SIGNOFF_NOT_SHOWN or FAILED
 	Problems    []string       `json:"problems,omitempty"`
 	Signers     []string       `json:"signers,omitempty"`
 	External    []ExternalLink `json:"external,omitempty"`
 	// Deleted lists the job's steps whose records were deleted, each shown
 	// by its tombstone (round 61). A job with one is never COMPLETE.
 	Deleted []DeletedStep `json:"deleted_steps,omitempty"`
+	// SignOffNotShown lists the steps that pass every check, each with its
+	// complete record anchored, whose rule requires a person's sign-off
+	// when none was shown. With no problem in the job, the verdict is then
+	// SIGNOFF_NOT_SHOWN (exit 4), as a record alone reads ANCHORED,
+	// SIGN-OFF NOT SHOWN, and MapVerdict says what the map alone shows.
+	SignOffNotShown []SignOffNotShownStep `json:"signoff_not_shown_steps,omitempty"`
+	MapVerdict      string                `json:"map_verdict,omitempty"`
+}
+
+// SignOffNotShownStep is a step whose required sign-off was not shown.
+type SignOffNotShownStep struct {
+	Step string `json:"step"`
+	File string `json:"file"`
+	Rule string `json:"rule"`
 }
 
 // jobOptions carries the record-level choices into each record's check.
@@ -96,6 +116,13 @@ type jobOptions struct {
 	// traceDir, from --aivp-traces, holds the trace of every step whose AI
 	// review ran, as <step>.txt beside the step's <step>.json.
 	traceDir string
+	// tombstoneV2Since is the cutover after which a job-step tombstone
+	// must be v2 (runDeletionV2Since; 0 for none).
+	tombstoneV2Since int64
+	// signOffHistory, from --signoff-history, is the account's whole chain
+	// of sign-offs, read once; each step whose rule requires a sign-off is
+	// checked against the sign-offs on its own result it holds.
+	signOffHistory *SignOffCheck
 }
 
 // jobStepTrace re-checks a step's AI review against its trace file when
@@ -126,13 +153,31 @@ func recordFromBundle(file string, data []byte, opts jobOptions) jobRecord {
 	if opts.signerKey != "" {
 		applySignerKey(report, opts.signerKey)
 	}
+	// A step whose rule requires a person's sign-off is held to it as a
+	// record checked alone is. With --signoff-history the step is given
+	// the sign-offs on its own result the account's history holds;
+	// without it, no sign-offs are given, and a step that passes every
+	// other check with its complete record anchored reads as a record
+	// alone does: its sign-off is not shown, which is not a failure.
+	passedBeforeSignOff := report.AllPassed
+	if opts.signOffHistory != nil && signOffRequirement(report, bundle) != nil {
+		applyJobSignOffs(report, bundle, opts.signOffHistory)
+	}
+	applySignOffFlags(report, bundle, "", "", "")
+	notShown := finishSignOffNotShown(report, false)
 	rec.Hash, rec.Job, rec.Signer = bundle.ManifestHash, bundle.Nrep.Job, report.RequestSignature.PublicKey
-	if exitShouldFail(report, false, opts.allowUnanchored) {
+	switch {
+	case notShown:
+		rec.SignOffRule = report.SignOffRequirement.Rule
+	case exitShouldFail(report, false, opts.allowUnanchored):
 		rec.Reason = "the record fails verification"
 		if c := report.RequestSignature; c.Performed && !c.Match {
 			rec.Reason = c.Reason
 		}
 		if c := report.AIReview; aiReviewFailed(c) {
+			rec.Reason = c.Reason
+		}
+		if c := report.SignOffRequirement; c != nil && !c.OK && passedBeforeSignOff {
 			rec.Reason = c.Reason
 		}
 	}
@@ -181,7 +226,7 @@ func isRunDeletion(data []byte) bool {
 	var head struct {
 		Format string `json:"format"`
 	}
-	return json.Unmarshal(data, &head) == nil && head.Format == artifacts.RunDeletionFormat
+	return json.Unmarshal(data, &head) == nil && artifacts.IsRunDeletionFormat(head.Format)
 }
 
 // recordFromTombstone reads a deleted step's tombstone: it must verify on its
@@ -214,6 +259,53 @@ func recordFromTombstone(file string, data []byte) jobRecord {
 	return rec
 }
 
+// tombstoneCloses reports a deleted step that closed its job. A v2 tombstone
+// says how the run ended, so only a completed run's record closes it, as a
+// live step's record does; a deleted refused or halted run is a step that
+// closes nothing, even when its links are marked final. A v1 tombstone does
+// not say, so its final flag is read as before and old jobs keep their
+// verdicts.
+func tombstoneCloses(d *artifacts.RunDeletion) bool {
+	if d.JobLinks == nil || !d.JobLinks.Final {
+		return false
+	}
+	return d.Ends() == "" || d.Ends() == artifacts.RunEndsRecord
+}
+
+// runDeletionV2Since is the cutover of the tombstone that says how a deleted
+// run ended (verdifax.run-deletion.v2), in Unix seconds: from then on the
+// Verdifax API writes v2 for every deleted job step. A v1 job-step tombstone
+// written at or after it (by its changed_at, or by its public-log entry's
+// integration time) cannot say how the run ended, and the old reading of
+// its final flag would let a refused or failed run close the job, so the
+// job fails unless --self-hosted-receipt says it came from a deployment that
+// writes only v1. 0 means the cutover is not set yet, so no tombstone is
+// held to it. It stays 0 in v0.46.0. The time is set in v0.46.1, which is
+// released after the server that writes v2 is deployed, so the time is
+// known. A v1 tombstone from before it keeps today's handling.
+const runDeletionV2Since int64 = 0
+
+// tombstoneCutoverProblem reports a v1 job-step tombstone written at or
+// after the cutover since (Unix seconds, 0 for none), unless selfHosted.
+func tombstoneCutoverProblem(d *artifacts.RunDeletion, since int64, selfHosted bool) string {
+	if since == 0 || selfHosted || d.Format != artifacts.RunDeletionFormat || d.JobID == "" {
+		return ""
+	}
+	cutover := time.Unix(since, 0).UTC()
+	changed, clockErr := time.Parse(time.RFC3339Nano, d.ChangedAt)
+	if clockErr != nil {
+		return fmt.Sprintf("the tombstone of deleted step %q has a changed_at that is not an RFC 3339 time", d.StepID)
+	}
+	logged := d.Anchor != nil && d.Anchor.IntegratedTime >= since
+	if changed.Before(cutover) && !logged {
+		return ""
+	}
+	return fmt.Sprintf("the tombstone of deleted step %q is %s and was written at or after %s, by its changed_at or its public-log entry, "+
+		"since when the Verdifax API writes %s for every deleted job step, saying how the run ended; this one does not say, so it was "+
+		"rewritten or came from a deployment that writes only %s (pass --self-hosted-receipt only if you know it did)",
+		d.StepID, artifacts.RunDeletionFormat, cutover.Format(time.RFC3339), artifacts.RunDeletionFormatV2, artifacts.RunDeletionFormat)
+}
+
 // loadJobRecords reads every .json file of the folder, sorted by name.
 func loadJobRecords(dir string, opts jobOptions) ([]jobRecord, error) {
 	paths, globErr := filepath.Glob(filepath.Join(dir, "*.json"))
@@ -231,7 +323,13 @@ func loadJobRecords(dir string, opts jobOptions) ([]jobRecord, error) {
 			return nil, readErr
 		}
 		if isRunDeletion(data) {
-			records = append(records, recordFromTombstone(filepath.Base(path), data))
+			rec := recordFromTombstone(filepath.Base(path), data)
+			if rec.Tombstone != nil {
+				if problem := tombstoneCutoverProblem(rec.Tombstone, opts.tombstoneV2Since, opts.selfHosted); problem != "" {
+					rec.Reason, rec.Tombstone = problem, nil
+				}
+			}
+			records = append(records, rec)
 		} else if isReceiptDocument(data) {
 			records = append(records, recordFromReceipt(filepath.Base(path), data, opts))
 		} else {
@@ -279,13 +377,18 @@ func indexJob(records []jobRecord, jobID string, external map[string]bool, add f
 			switch {
 			case d.JobID != jobID:
 				add("%s: the tombstone is of job %q, not %q", r.File, d.JobID, jobID)
+			case d.Ends() == artifacts.RunEndsFailed:
+				// A v2 tombstone of a run that ended in a failure receipt
+				// is set apart as the live failure receipt is: the run gave
+				// its step back for a retry, so the step counts once, by
+				// the record of its later run.
 			case idx.byStep[d.StepID] != "":
 				add("step %q appears twice: %s and %s", d.StepID, idx.byStep[d.StepID], r.File)
 			case idx.byHash[r.Hash].File != "":
 				add("step %q is both here (%s) and deleted (%s)", idx.byHash[r.Hash].Job.StepID, idx.byHash[r.Hash].File, r.File)
 			default:
 				idx.byStep[d.StepID], idx.deleted[r.Hash] = r.File, r
-				if d.JobLinks != nil && d.JobLinks.Final {
+				if tombstoneCloses(d) {
 					idx.final = append(idx.final, r.File)
 				}
 			}
@@ -416,7 +519,7 @@ func checkJobMap(records []jobRecord) JobReport {
 			add("step %q has no step after it, so a branch was dropped", r.Job.StepID)
 		}
 		for hash, r := range idx.deleted {
-			if (r.Tombstone.JobLinks == nil || !r.Tombstone.JobLinks.Final) && !idx.followed[hash] {
+			if !tombstoneCloses(r.Tombstone) && !idx.followed[hash] {
 				add("deleted step %q has no step after it, so a branch was dropped", r.Tombstone.StepID)
 			}
 		}
@@ -444,6 +547,19 @@ func checkJobMap(records []jobRecord) JobReport {
 		report.Verdict = "COMPLETE"
 	default:
 		report.Verdict = "OPEN"
+	}
+	// A failure anywhere takes precedence. Otherwise a step whose required
+	// sign-off was not shown makes the job read as such a record alone
+	// does, in the order a record's exit codes apply: sign-off not shown
+	// (4) before partial (3).
+	for _, r := range records {
+		if r.SignOffRule != "" && r.Reason == "" && r.Job != nil {
+			report.SignOffNotShown = append(report.SignOffNotShown, SignOffNotShownStep{Step: r.Job.StepID, File: r.File, Rule: r.SignOffRule})
+		}
+	}
+	sort.Slice(report.SignOffNotShown, func(i, j int) bool { return report.SignOffNotShown[i].Step < report.SignOffNotShown[j].Step })
+	if report.Verdict != "FAILED" && len(report.SignOffNotShown) > 0 {
+		report.MapVerdict, report.Verdict = report.Verdict, "SIGNOFF_NOT_SHOWN"
 	}
 	return report
 }
@@ -481,15 +597,37 @@ func printJobReport(r JobReport) {
 			strings.Join(deleted, ", "))
 	case "OPEN":
 		fmt.Println("VERDICT: OPEN, every record and link verifies, but no final step closes this job, so nothing shows whether more steps were cut off.")
+	case "SIGNOFF_NOT_SHOWN":
+		var steps []string
+		for _, n := range r.SignOffNotShown {
+			fmt.Printf("  ⚠ Step %q (%s): ANCHORED, SIGN-OFF NOT SHOWN, rule %q requires a sign-off by a person and no sign-offs were given\n", n.Step, n.File, n.Rule)
+			steps = append(steps, strconv.Quote(n.Step))
+		}
+		fmt.Printf("VERDICT: ⚠ SIGN-OFF NOT SHOWN for %s: every record here verifies and each of these steps has its complete record anchored, but its rule requires a sign-off by a person and no sign-offs were given. Exit code 4.\n",
+			strings.Join(steps, ", "))
+		fmt.Printf("         The map alone reads %s. Give the sign-off history of the account with --job and --signoff-history, or check each step alone with --signoff and --signoff-history, to show whether an approval is in force.\n",
+			mapVerdictWords(r.MapVerdict))
 	default:
 		fmt.Println("VERDICT: ✗ FAILED, this set of records is not a sound job.")
 	}
 	fmt.Println("         A job map covers what was sent. It cannot show a step that was never sent.")
 }
 
+// mapVerdictWords names a map verdict as the job report prints it.
+func mapVerdictWords(verdict string) string {
+	switch verdict {
+	case "COMPLETE":
+		return "COMPLETE"
+	case "COMPLETE_EXCEPT_DELETED":
+		return "COMPLETE EXCEPT THE DELETED STEPS"
+	}
+	return "OPEN, with no final step closing the job"
+}
+
 // runJobCheck is the --job mode. It returns the process exit code: 0 complete,
 // 1 failed, 2 unreadable, 3 open or complete except deleted steps unless
-// --allow-partial was passed.
+// --allow-partial was passed, 4 a step whose required sign-off was not
+// shown, when nothing failed.
 func runJobCheck(dir string, opts jobOptions, asJSON, allowOpen bool) int {
 	records, loadErr := loadJobRecords(dir, opts)
 	if loadErr != nil {
@@ -497,6 +635,12 @@ func runJobCheck(dir string, opts jobOptions, asJSON, allowOpen bool) int {
 		return 2
 	}
 	report := checkJobMap(records)
+	if h := opts.signOffHistory; h != nil && !h.OK {
+		// A history given that does not verify fails the job, as it fails
+		// a record checked alone, whether or not a step needed it.
+		report.Problems = append(report.Problems, "the sign-off history given does not verify: "+h.Reason)
+		report.MapVerdict, report.SignOffNotShown, report.Verdict = "", nil, "FAILED"
+	}
 	if asJSON {
 		if encodeErr := json.NewEncoder(os.Stdout).Encode(report); encodeErr != nil {
 			fmt.Fprintln(os.Stderr, "verdifax-verify:", encodeErr)
@@ -508,6 +652,8 @@ func runJobCheck(dir string, opts jobOptions, asJSON, allowOpen bool) int {
 	switch report.Verdict {
 	case "COMPLETE":
 		return 0
+	case "SIGNOFF_NOT_SHOWN":
+		return exitSignOffNotShown
 	case "OPEN", "COMPLETE_EXCEPT_DELETED":
 		if allowOpen {
 			return 0
@@ -526,4 +672,4 @@ func quoteAll(names []string) []string {
 	return out
 }
 
-var errJobFlags = errors.New("--job takes only --json, --allow-partial, --allow-unanchored, --self-hosted-receipt, --signer-key and --aivp-traces")
+var errJobFlags = errors.New("--job takes only --json, --allow-partial, --allow-unanchored, --self-hosted-receipt, --signer-key, --aivp-traces, --signoff-history and --signoff-head-max-age")

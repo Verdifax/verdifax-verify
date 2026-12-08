@@ -74,6 +74,16 @@ type PolicyGateCheck struct {
 	// Empty for refusals, where no step ran.
 	reviewCheck  string
 	reviewSealed bool
+	// ruleRequiresReview is, on an AI review halt for a missing required
+	// review, whether the rule that allowed the step requires a review, read
+	// when the rules are run again. The server halts when the key's rule or
+	// the account's rule requires one, so the halt is judged across both
+	// decisions (reviewRequiredHaltProblem), never by one alone.
+	ruleRequiresReview bool
+	// jointReview is set on each decision of a receipt that seals both the
+	// key's and the account's: the halt is then judged across both, after
+	// every flag has run, instead of by this decision alone.
+	jointReview bool
 	// review is the sealed AI review (the record's, or an AI review halt
 	// receipt's), against which a rule naming the review's own setup is
 	// held (round 64); nil when none is sealed.
@@ -239,8 +249,11 @@ func rerunRules(c *PolicyGateCheck, doc []byte) error {
 	switch {
 	case c.reviewCheck == "record" && required && !c.reviewSealed:
 		return fmt.Errorf("the policy requires an AI review on the steps rule %q allows, and the record seals none", result.FiredRuleID)
-	case c.reviewCheck == "review-required-halt" && !required:
+	case c.reviewCheck == "review-required-halt" && !required && !c.jointReview:
 		return fmt.Errorf("the receipt says the step stopped because its policy requires an AI review, and rule %q requires none", result.FiredRuleID)
+	}
+	if c.reviewCheck == "review-required-halt" {
+		c.ruleRequiresReview = required
 	}
 	// Round 64: a rule that allowed the step and names the AI review's own
 	// setup was held, after the review, against what the review stated. A
@@ -257,6 +270,52 @@ func rerunRules(c *PolicyGateCheck, doc []byte) error {
 	}
 	c.SignOffRequired = psleval.SignOffRequired(fired)
 	return nil
+}
+
+// reviewRequiredHaltProblem judges an AI review halt for a missing required
+// review across the run's decisions. The server halts the step when the rule
+// that allowed it, in the key's policy (or the built-in one) or in the
+// account's, requires a review; a key's own policy cannot carry the review
+// setting, so the requirement often comes from the account alone. The halt
+// fails only when every decision that allowed the step was run again and
+// none requires a review; a decision whose rules could not be run again
+// (a customer policy not given) leaves it unjudged, as before.
+func reviewRequiredHaltProblem(key PolicyGateCheck, account *PolicyGateCheck) string {
+	if key.reviewCheck != "review-required-halt" || account == nil {
+		return ""
+	}
+	gates := []*PolicyGateCheck{&key, account}
+	var rules []string
+	decided := 0
+	for _, g := range gates {
+		if g == nil || !g.Present || g.Outcome != string(psleval.EffectAllow) {
+			continue
+		}
+		decided++
+		if !g.RulesChecked || !g.DocumentMatch {
+			return ""
+		}
+		if g.ruleRequiresReview {
+			return ""
+		}
+		rules = append(rules, fmt.Sprintf("%q", g.FiredRuleID))
+	}
+	if decided == 0 {
+		return ""
+	}
+	which := "rule " + rules[0] + " requires"
+	if len(rules) > 1 {
+		which = "neither rule " + rules[0] + " of the key's policy nor rule " + rules[1] + " of the account's requires"
+	}
+	return "the receipt says the step stopped because its policy requires an AI review, and " + which + " none"
+}
+
+// applyReviewRequiredHalt judges a review-required halt across both
+// decisions once --policy and --account-policy have run them again.
+func applyReviewRequiredHalt(r *ReceiptReport) {
+	if problem := reviewRequiredHaltProblem(r.PolicyGate, r.AccountPolicyGate); problem != "" && r.AllPassed {
+		r.VerdictTier, r.AllPassed, r.Reason = "FAILED", false, problem
+	}
 }
 
 // sealedInputs turns the record's form of the inputs into the decision's. The

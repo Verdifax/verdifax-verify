@@ -98,6 +98,9 @@ func accountGateOfReceipt(ctx *artifacts.ReceiptContext, reviewCheck string, rev
 	g := policyBindingOf(ctx.AccountPolicy)
 	g.aiOutputDeclared = ctx.Request.AiOutputHash != ""
 	g.reviewCheck, g.review = reviewCheck, review
+	// A review-required halt beside the key's decision is judged across
+	// both (reviewRequiredHaltProblem).
+	g.jointReview = reviewCheck == "review-required-halt" && ctx.Policy != nil
 	c := checkAccountGate(g, ctx.AccountID)
 	return &c
 }

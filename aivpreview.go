@@ -68,8 +68,10 @@ func reviewInconsistency(r *artifacts.AivpReview, released bool) string {
 		return fmt.Sprintf("the AI review names checker %q, which this release cannot re-run", r.CheckerID)
 	case !psleval.KnownContradictionMode(psleval.ContradictionMode(r.ContradictionMode)):
 		return fmt.Sprintf("the contradiction mode of the AI review, %q, is neither halt nor record", r.ContradictionMode)
-	case len(r.TraceHash) != 64:
-		return "the AI review's trace hash is not a SHA-256"
+	case !lowerHex64(r.TraceHash):
+		// 64 lowercase hex characters, as the server writes it
+		// (hex.EncodeToString of the trace's SHA-256).
+		return "the AI review's trace hash is not a SHA-256 (64 lowercase hex characters)"
 	case r.PromptID == "" || r.Model == "":
 		return "the AI review does not name its prompt and model"
 	}
