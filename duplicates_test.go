@@ -32,6 +32,9 @@ var duplicateRecords = []string{
 	"testdata/round7/v6-intact-test-log.json",
 	"testdata/policy-gate/orchestrator-mock-allowed-run.json",
 	"testdata/round45/run-248-production.json",
+	// exec.control.v2 (run state machine v2), from the orchestrator's
+	// API test TestAPIRunBundleCarriesControlV2.
+	"testdata/claim1/orchestrator-control-v2-run.json",
 }
 
 // checkedOtherwise explains a duplicate without a copy group. Each entry
@@ -53,6 +56,12 @@ var checkedOtherwise = []struct {
 		func(p string) bool {
 			return strings.HasPrefix(p, "epa.data_use.") || strings.Contains(p, ".inputs.data_use.") || strings.HasPrefix(p, "receipt_context.data_use.")
 		}},
+	// exec.control.v2: execution_record_control requires the nine
+	// transitions to be the fixed path (each from is the previous to), each
+	// seal to recompute, one clock equal to the anchored clock_epoch row,
+	// and kernel slot 2 to be the execute_kernels seal.
+	{"the run state machine transitions, which execution_record_control checks are the fixed path, recompute each seal, share the anchored record clock and put the execute_kernels seal in kernel slot 2",
+		func(p string) bool { return strings.HasPrefix(p, "execution_record.control_transitions[].") }},
 	{"the manifest hash every seal carries, which the verifier checks is one value",
 		func(p string) bool {
 			return p == "manifest_hash" || strings.HasSuffix(p, ".seal.manifest_hash") || p == "formal_verification.manifest_hash"

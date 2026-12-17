@@ -62,6 +62,12 @@ type ExecutionRecord struct {
 	HardwareAttested        bool     `json:"hardware_attested"`
 	AerHash                 string   `json:"aer_hash"`
 	ProofHash               string   `json:"proof_hash"`
+	// exec.control.v2 records disclose the admission artifact and the nine
+	// state machine transitions that recompute execution_control_hash.
+	// Absent on records sealed before exec.control.v2 (exec.control.v1).
+	ControlFormula     string              `json:"control_formula,omitempty"`
+	Admission          *Admission          `json:"admission,omitempty"`
+	ControlTransitions []ControlTransition `json:"control_transitions,omitempty"`
 }
 
 // ComputeAerV1 returns the aer.v1 record hash, or an error naming the

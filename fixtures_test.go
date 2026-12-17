@@ -34,6 +34,10 @@ var fixtureVerdicts = []fixtureVerdict{
 	{"internal/artifacts/testdata/golden-bundle-run-208.json", "genuine", "ANCHORED_PARTIAL_COVERAGE", 3},
 	{"internal/artifacts/testdata/run-235-v3-bundle.json", "synthetic", "FAILED", 1},
 	{"testdata/policy-gate/orchestrator-mock-allowed-run.json", "synthetic", "SELF_CONSISTENT_NOT_ANCHORED", 1},
+	{"testdata/claim1/orchestrator-control-v2-run.json", "synthetic", "SELF_CONSISTENT_NOT_ANCHORED", 1},
+	{"testdata/claim1/forged-transition-clock.json", "forgery", "FAILED", 1},
+	{"testdata/claim1/forged-dropped-transition.json", "forgery", "FAILED", 1},
+	{"testdata/claim1/forged-admission-sequence.json", "forgery", "FAILED", 1},
 	// Round 59: a production record whose rule requires a person's sign-off,
 	// checked alone, with no sign-offs given (owner decision, November 12).
 	{"testdata/round59/run-3235-signoff-required.json", "genuine", "ANCHORED_SIGNOFF_NOT_SHOWN", 4},

@@ -2,6 +2,27 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.47.0: the run state machine's steps, recomputed
+
+- A record whose execution record names `control_formula`
+  `exec.control.v2` carries `admission` (sequence id, envelope hash and
+  their admission hash with the input hash) and `control_transitions`,
+  the nine steps of the run's state machine from `received` to
+  `kernels_complete`. The new check `execution_record_control`
+  recomputes each step's seal and the record's `execution_control_hash`,
+  and fails the record unless the steps are that path in order with no
+  halt among them, share the record's anchored clock, and the kernel
+  output id in slot 2 is the seal of the kernel step.
+- The admission's sequence id and envelope hash join the sequence id and
+  envelope hash copy groups.
+- The complete-record anchor digests an `exec.control.v2` execution
+  record under the section form `verdifax.execution_record.section.v2`,
+  which covers the three new fields, so removing them to pass the record
+  off as an earlier one fails the anchor.
+- A record without `control_formula` (`exec.control.v1`) is read exactly
+  as before. Releases before v0.47.0 fail an `exec.control.v2` record,
+  because they do not model its new fields.
+
 ### v0.46.1: v1 job-step tombstones held to the v2 time
 
 - The Verdifax API writes `verdifax.run-deletion.v2` for every deleted job

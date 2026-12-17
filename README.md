@@ -179,7 +179,9 @@ input hash (the execution record's proof hash from run 248 on, the AER
 hash before it, decided by the record's anchored clock); a SEV-SNP record's measurement, platform and report data
 again in its verification block; the sequence id, the record clock,
 the manifest hash, the server commit, the migration token's state hash
-and the transcript hash each stated twice; the caller's attested
+and the transcript hash each stated twice (the sequence id and the
+envelope's hash once more in the execution record's admission, on
+`exec.control.v2` records); the caller's attested
 decision in the EPA and the AER; and each category section's own hash
 in its seal. Round 44 of the external review found
 twelve copies the first list missed, so since v0.17.10 a test
@@ -317,6 +319,20 @@ consistent, and that some leaf was genuinely inside Rekor's tree. A
 bundle citing a real Rekor entry belonging to a different run satisfied
 both and verified cleanly. It now fails, and the failure is a failure,
 not an advisory line.
+
+**Also checks, since v0.47.0:** a record whose execution record names
+`control_formula` `exec.control.v2` discloses its admission artifact
+(the input hash, the sequence id and the envelope hash, hashed together)
+and the nine steps of the run's state machine, from `received` to
+`kernels_complete`, each with its own seal. The check
+`execution_record_control` recomputes every seal and the record's
+`execution_control_hash` from them, and fails the record unless the
+steps are that fixed path in order with no halt among them, all carry
+the record's anchored clock, and the kernel output id in slot 2 is the
+seal of the step that ran the kernels. The admission's sequence id and
+envelope hash are copies the copy check compares with the record's
+others. A record without `control_formula` was built before then
+(`exec.control.v1`) and is read as before.
 
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,

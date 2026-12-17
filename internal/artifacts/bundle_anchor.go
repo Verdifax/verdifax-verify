@@ -110,14 +110,18 @@ const (
 	// BundleLeafDomain is the domain tag of the bundle leaf.
 	BundleLeafDomain = "verdifax.ledger.bundle.v1"
 
-	aivpT4SectionForm    = "verdifax.aivp_t4.section.v1"
-	executionRecordForm  = "verdifax.execution_record.section.v1"
-	hardwareEvidenceForm = "verdifax.hardware_evidence.v1"
-	poteLedgerForm       = "verdifax.pote_ledger.v1"
-	scaffoldNotesForm    = "verdifax.scaffold_notes.v1"
-	sealReferencesForm   = "verdifax.seal_references.v1"
-	sectionResidueForm   = "verdifax.section_residue.v1"
-	recordMetadataForm   = "verdifax.record_metadata.v1"
+	aivpT4SectionForm   = "verdifax.aivp_t4.section.v1"
+	executionRecordForm = "verdifax.execution_record.section.v1"
+	// executionRecordFormV2 digests an exec.control.v2 record: the v1
+	// fields plus the control formula, the admission artifact and the nine
+	// transitions, so none of them can be stripped or altered unseen.
+	executionRecordFormV2 = "verdifax.execution_record.section.v2"
+	hardwareEvidenceForm  = "verdifax.hardware_evidence.v1"
+	poteLedgerForm        = "verdifax.pote_ledger.v1"
+	scaffoldNotesForm     = "verdifax.scaffold_notes.v1"
+	sealReferencesForm    = "verdifax.seal_references.v1"
+	sectionResidueForm    = "verdifax.section_residue.v1"
+	recordMetadataForm    = "verdifax.record_metadata.v1"
 )
 
 // BundleAnchor is the second public-log entry of a run: it anchors the
@@ -252,6 +256,29 @@ func ComputeExecutionRecordSectionHash(r *ExecutionRecord) string {
 			Form    string `json:"form"`
 			Present bool   `json:"present"`
 		}{executionRecordForm, false})
+	}
+	if r.ControlFormula != "" || r.Admission != nil || len(r.ControlTransitions) > 0 {
+		return MustCanonicalHash(struct {
+			Form                    string              `json:"form"`
+			Present                 bool                `json:"present"`
+			Kind                    string              `json:"kind"`
+			Formula                 string              `json:"formula"`
+			InputHash               string              `json:"input_hash"`
+			TransportHash           string              `json:"transport_hash"`
+			ExecutionControlHash    string              `json:"execution_control_hash"`
+			ProgramHash             string              `json:"program_hash"`
+			KernelOutputIDs         []string            `json:"kernel_output_ids"`
+			HardwareAttestationHash string              `json:"hardware_attestation_hash"`
+			HardwareAttested        bool                `json:"hardware_attested"`
+			AerHash                 string              `json:"aer_hash"`
+			ProofHash               string              `json:"proof_hash"`
+			ControlFormula          string              `json:"control_formula"`
+			Admission               *Admission          `json:"admission"`
+			ControlTransitions      []ControlTransition `json:"control_transitions"`
+		}{executionRecordFormV2, true, r.Kind, r.Formula, r.InputHash, r.TransportHash,
+			r.ExecutionControlHash, r.ProgramHash, r.KernelOutputIDs,
+			r.HardwareAttestationHash, r.HardwareAttested, r.AerHash, r.ProofHash,
+			r.ControlFormula, r.Admission, r.ControlTransitions})
 	}
 	return MustCanonicalHash(struct {
 		Form                    string   `json:"form"`

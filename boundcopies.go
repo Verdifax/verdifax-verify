@@ -246,9 +246,9 @@ var boundCopyGroups = []boundCopyGroup{
 		value: func(b *artifacts.AuditBundle) []*string {
 			return []*string{&b.Envelope.EnvelopeID, &b.Transport.EnvelopeID, &b.AER.EnvelopeID}
 		}},
-	{paths: []string{"envelope.seal.sealed_hash", "transport.envelope_hash", "final_vfa.envelope_hash"},
+	{paths: []string{"envelope.seal.sealed_hash", "transport.envelope_hash", "final_vfa.envelope_hash", "execution_record.admission.envelope_hash"},
 		value: func(b *artifacts.AuditBundle) []*string {
-			return []*string{&b.Envelope.Seal.SealedHash, &b.Transport.EnvelopeHash, &b.FinalVFA.EnvelopeHash}
+			return []*string{&b.Envelope.Seal.SealedHash, &b.Transport.EnvelopeHash, &b.FinalVFA.EnvelopeHash, execRecordField(b, "admission.envelope_hash")}
 		}},
 	{paths: []string{"aer.seal.sealed_hash", "final_vfa.aer_hash", "pote_proof.execution_trace_hash", "execution_record.aer_hash"},
 		value: func(b *artifacts.AuditBundle) []*string {
@@ -410,8 +410,10 @@ var boundCopyGroups = []boundCopyGroup{
 		}},
 	// One sequence id, one clock and one manifest hash, written into
 	// several sections.
-	{paths: []string{"transport.sequence_id", "aer.sequence_id"},
-		value: func(b *artifacts.AuditBundle) []*string { return []*string{&b.Transport.SequenceID, &b.AER.SequenceID} }},
+	{paths: []string{"transport.sequence_id", "aer.sequence_id", "execution_record.admission.sequence_id"},
+		value: func(b *artifacts.AuditBundle) []*string {
+			return []*string{&b.Transport.SequenceID, &b.AER.SequenceID, execRecordField(b, "admission.sequence_id")}
+		}},
 	{paths: []string{"envelope.timestamp", "generated_at", "epa.environment_snapshot.time"},
 		value: func(b *artifacts.AuditBundle) []*string {
 			return []*string{&b.Envelope.Timestamp, &b.GeneratedAt, &b.EPA.EnvironmentSnapshot.Time}
@@ -582,6 +584,15 @@ func execRecordField(b *artifacts.AuditBundle, field string) *string {
 		return &rec.ProgramHash
 	case "input_hash":
 		return &rec.InputHash
+	case "admission.sequence_id", "admission.envelope_hash":
+		// exec.control.v2 records only: the admission artifact's copies.
+		if rec.Admission == nil {
+			return nil
+		}
+		if field == "admission.sequence_id" {
+			return &rec.Admission.SequenceID
+		}
+		return &rec.Admission.EnvelopeHash
 	}
 	return nil
 }

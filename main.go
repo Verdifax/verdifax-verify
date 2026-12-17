@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.46.1"
+const Version = "0.47.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -1701,7 +1701,7 @@ func verifyExecutionRecord(b *artifacts.AuditBundle) []HashCheck {
 		}
 		hardware = mk("execution_record_hardware", rec.HardwareAttestationHash, quoteHash, false)
 	}
-	return []HashCheck{
+	checks := []HashCheck{
 		mk("execution_record", rec.AerHash, aer, false),
 		mk("execution_record_proof", rec.ProofHash, proof, false),
 		mk("execution_record_binding", b.FinalVFA.AerHash, rec.AerHash, false),
@@ -1709,6 +1709,33 @@ func verifyExecutionRecord(b *artifacts.AuditBundle) []HashCheck {
 			strings.Join(b.AER.ExecutionIDs, ","), strings.Join(rec.KernelOutputIDs, ","), false),
 		hardware,
 	}
+	// exec.control.v2: the admission artifact and the nine run state
+	// machine transitions recompute execution_control_hash, and kernel
+	// slot 2 is the execute_kernels seal. Records without control_formula
+	// predate it (exec.control.v1) and disclose no transitions.
+	switch rec.ControlFormula {
+	case "":
+		if rec.Admission != nil || len(rec.ControlTransitions) > 0 {
+			checks = append(checks, mk("execution_record_control", "exec.control.v2 fields without control_formula", "", false))
+		}
+	case artifacts.ControlFormulaV2:
+		got := rec.ExecutionControlHash
+		adm := artifacts.Admission{}
+		if rec.Admission != nil {
+			adm = *rec.Admission
+		}
+		if err := artifacts.CheckControlV2(rec.InputHash, rec.ExecutionControlHash, rec.KernelOutputIDs, adm, rec.ControlTransitions); err != nil {
+			got = "error: " + err.Error()
+		} else if clock := recordClock(b); rec.ControlTransitions[0].Clock != clock {
+			// One clock for the whole run: the transitions' clock (one
+			// value, CheckControlV2) is the anchored clock_epoch row.
+			got = "error: transition clock " + rec.ControlTransitions[0].Clock + " is not the record clock " + clock
+		}
+		checks = append(checks, mk("execution_record_control", rec.ExecutionControlHash, got, false))
+	default:
+		checks = append(checks, mk("execution_record_control", rec.ControlFormula, "error: unknown control formula", false))
+	}
+	return checks
 }
 
 // bundleRecipeBeforeReproducibility describes the earlier recipe.
