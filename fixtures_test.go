@@ -38,6 +38,10 @@ var fixtureVerdicts = []fixtureVerdict{
 	{"testdata/claim1/forged-transition-clock.json", "forgery", "FAILED", 1},
 	{"testdata/claim1/forged-dropped-transition.json", "forgery", "FAILED", 1},
 	{"testdata/claim1/forged-admission-sequence.json", "forgery", "FAILED", 1},
+	{"testdata/hardware-requirement/orchestrator-requirement-run.json", "synthetic", "SELF_CONSISTENT_NOT_ANCHORED", 1},
+	{"testdata/hardware-requirement/forged-requirement-required.json", "forgery", "FAILED", 1},
+	{"testdata/hardware-requirement/forged-requirement-stripped.json", "forgery", "FAILED", 1},
+	{"testdata/hardware-requirement/forged-requirement-source.json", "forgery", "FAILED", 1},
 	// Round 59: a production record whose rule requires a person's sign-off,
 	// checked alone, with no sign-offs given (owner decision, November 12).
 	{"testdata/round59/run-3235-signoff-required.json", "genuine", "ANCHORED_SIGNOFF_NOT_SHOWN", 4},

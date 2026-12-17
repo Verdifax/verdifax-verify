@@ -68,6 +68,9 @@ type ExecutionRecord struct {
 	ControlFormula     string              `json:"control_formula,omitempty"`
 	Admission          *Admission          `json:"admission,omitempty"`
 	ControlTransitions []ControlTransition `json:"control_transitions,omitempty"`
+	// The hardware requirement the run ran under (December 17, 2026).
+	// Absent on records sealed before it.
+	HardwareRequirement *HardwareRequirement `json:"hardware_requirement,omitempty"`
 }
 
 // ComputeAerV1 returns the aer.v1 record hash, or an error naming the

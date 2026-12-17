@@ -2,6 +2,25 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.48.0: the hardware requirement a run ran under
+
+- A record whose execution record carries `hardware_requirement`
+  discloses the hardware requirement the run ran under: `value`
+  (`required`, `not_required`, or `required:` with the accepted
+  platforms, such as `required:aws-sev-snp`) and `source` (`account`,
+  `default` or `server`). The new check
+  `execution_record_hardware_requirement` fails a required run that
+  carries no hardware report, or one from a platform the requirement
+  does not accept.
+- The requirement is inside the anchored record digest, under the new
+  form `verdifax.execution_record.section.v3`, so a requirement removed
+  or changed after anchoring fails the complete-record anchor.
+- The account feed knows `setting.hardware`, the owner's change to the
+  account's hardware setting, signed by the owner key's request key
+  like the other settings.
+- Records without `hardware_requirement` were built before then and are
+  read as before.
+
 ### v0.47.1: built with Go 1.27.5
 
 The same verification code as v0.47.0 (only the version string changes),

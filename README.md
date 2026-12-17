@@ -334,6 +334,22 @@ envelope hash are copies the copy check compares with the record's
 others. A record without `control_formula` was built before then
 (`exec.control.v1`) and is read as before.
 
+**Also checks, since v0.48.0:** a record whose execution record carries
+`hardware_requirement` discloses the hardware requirement the run ran
+under: its `value` (`required`, `not_required`, or `required:` followed
+by the hardware platforms it accepts, such as `required:aws-sev-snp`)
+and its `source` (`account` when the account's owner chose it,
+`default` when the owner had not, `server` when the server required
+hardware for every run). The check
+`execution_record_hardware_requirement` fails the record when a
+required run carries no hardware report, or carries one from a
+platform the requirement does not accept; the report itself is checked
+against AMD's pinned root as before. The requirement is inside the
+anchored record digest (form `verdifax.execution_record.section.v3`),
+so removing or changing it after anchoring fails the complete-record
+anchor. A record without `hardware_requirement` was built before then
+and is read as before.
+
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,
 rebuilt from this run's `envelope_id`, `aer_hash` and `signed_at` and

@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.47.1"
+const Version = "0.48.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -1734,6 +1734,22 @@ func verifyExecutionRecord(b *artifacts.AuditBundle) []HashCheck {
 		checks = append(checks, mk("execution_record_control", rec.ExecutionControlHash, got, false))
 	default:
 		checks = append(checks, mk("execution_record_control", rec.ControlFormula, "error: unknown control formula", false))
+	}
+	// Since v0.48.0: the hardware requirement the run ran under. A record
+	// whose requirement is "required" carries a verified hardware report of
+	// a platform the requirement accepts; the report itself is checked
+	// against the pinned AMD root by hardware_attestation_sevsnp_quote.
+	if req := rec.HardwareRequirement; req != nil {
+		platform := ""
+		if rec.HardwareAttested {
+			platform = b.HardwareAttestation.Platform
+		}
+		stated := req.Value + " (" + req.Source + ")"
+		got := stated
+		if err := req.Check(rec.HardwareAttested, platform); err != nil {
+			got = "error: " + err.Error()
+		}
+		checks = append(checks, mk("execution_record_hardware_requirement", stated, got, false))
 	}
 	return checks
 }

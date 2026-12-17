@@ -1,0 +1,794 @@
+{
+  "kind": "verdifax.audit_bundle.v1",
+  "schema_version": "v1",
+  "run_id": 1,
+  "status": "ok",
+  "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+  "generated_at": "2026-12-17T19:19:30Z",
+  "payload": {
+    "kind": "verdifax.artifact.payload.v1",
+    "payload_id": "payload-1c534fa713cabcca",
+    "content_hash": "1c534fa713cabcca1b0e20e4f2391303db5695758bff5356e0bc8701dc63d24d",
+    "content_length": 9,
+    "origin_type": "api",
+    "schema_version": "v1",
+    "hash": "973a309fe11af0dfb1d6985ed24c5abcadf87afa615de047a00bc24185a3db42"
+  },
+  "envelope": {
+    "kind": "verdifax.artifact.envelope.v1",
+    "envelope_id": "env-1c534fa713cabcca",
+    "payload_hash": "1c534fa713cabcca1b0e20e4f2391303db5695758bff5356e0bc8701dc63d24d",
+    "program_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "route_id": "r",
+    "registry_record_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "timestamp": "2026-12-17T19:19:30Z",
+    "hash": "6ae772c74d8da3cebe892783107c46173d279f971613534e337be2a4e519d73c",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "envelope_hash",
+      "sealed_hash": "30d7a82166140dadd8a55af18168b809f3cb8bca75c19919870eeb7e37e4638f"
+    }
+  },
+  "transport": {
+    "kind": "verdifax.artifact.transport.v1",
+    "envelope_id": "env-1c534fa713cabcca",
+    "envelope_hash": "30d7a82166140dadd8a55af18168b809f3cb8bca75c19919870eeb7e37e4638f",
+    "sequence_id": "seq-00000000000000000001",
+    "route": [
+      "DOG",
+      "DTL",
+      "DKEC",
+      "AER",
+      "ZKSP",
+      "PHASE4",
+      "LEDGER",
+      "REGISTRY",
+      "DLA"
+    ],
+    "hash": "d1bf34a2333f4a2b53023378dc05e8b4ddd08ced1fbea969628e09400e73a44e",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "transport_hash",
+      "sealed_hash": "474d611e9dd49e8d2e02495ccefdda3b8c3eae3be005074ad52bc5cefea4254c"
+    }
+  },
+  "epa": {
+    "kind": "verdifax.artifact.epa.v1",
+    "kernel_id": "verdifax-orchestrator",
+    "kernel_version": "0.1.1",
+    "policy_hash": "879651939988f228aea8b75b38c89f49a4895b60f3858b37973d9c03a93cb365",
+    "environment_snapshot": {
+      "time": "2026-12-17T19:19:30Z",
+      "region": "self-host",
+      "os": "darwin",
+      "go_version": "go1.27.5"
+    },
+    "attested_context": {
+      "attested": false
+    },
+    "hash": "ca0943804a738e996e702add7952b2fb11fcb22c4028291a8241b54a9116aedd",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "epa_hash",
+      "sealed_hash": "4dc47720f601869b6c47c0e0485ae553f083a9bf74cec35b410acf506cb926a8"
+    }
+  },
+  "efa": {
+    "kind": "verdifax.artifact.efa.v1",
+    "steps": [
+      {
+        "step_index": 0,
+        "kernel": "DSE",
+        "execution_id": "b14965b1a282dbcc3bb21ba0915aa6e516a0a7bb94c1b0310208ce9644625a0b",
+        "status": "ok"
+      },
+      {
+        "step_index": 1,
+        "kernel": "TOK",
+        "execution_id": "5212ac852d6c0eaaf78e90a45d24151519f4e13654e071ff2918edf753830916",
+        "status": "ok"
+      },
+      {
+        "step_index": 2,
+        "kernel": "DSC",
+        "execution_id": "63e0124bc45617234caccec3c6ff47debd599f1c95f35896774396e9418349b0",
+        "status": "ok"
+      },
+      {
+        "step_index": 3,
+        "kernel": "NREP",
+        "execution_id": "8fca4ded0ed7648482583c148fcbcdf1f6305ee77b4f3a4c586db62e9cb0b594",
+        "status": "ok"
+      },
+      {
+        "step_index": 4,
+        "kernel": "AIVP",
+        "execution_id": "3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a",
+        "status": "ok"
+      },
+      {
+        "step_index": 5,
+        "kernel": "DCAE",
+        "execution_id": "558f04d508919f338e4466696140577e2f845d301c44a9e19e02f90647b41e1d",
+        "status": "ok"
+      }
+    ],
+    "deterministic": true,
+    "fail_closed": false,
+    "hash": "dfba947b93da519f49a6ad6286f3f3aebe8bd3c2b15c59eba38eda6a3fa1927d",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "efa_hash",
+      "sealed_hash": "d12f0e7f162119d0e7a6042cdaa829bff7acfe6449033cc5059ce96f203125dd"
+    }
+  },
+  "aer": {
+    "kind": "verdifax.artifact.aer.v1",
+    "envelope_id": "env-1c534fa713cabcca",
+    "sequence_id": "seq-00000000000000000001",
+    "execution_ids": [
+      "b14965b1a282dbcc3bb21ba0915aa6e516a0a7bb94c1b0310208ce9644625a0b",
+      "5212ac852d6c0eaaf78e90a45d24151519f4e13654e071ff2918edf753830916",
+      "63e0124bc45617234caccec3c6ff47debd599f1c95f35896774396e9418349b0",
+      "8fca4ded0ed7648482583c148fcbcdf1f6305ee77b4f3a4c586db62e9cb0b594",
+      "3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a",
+      "558f04d508919f338e4466696140577e2f845d301c44a9e19e02f90647b41e1d"
+    ],
+    "final_state": "committed",
+    "decision": {
+      "source": "self_attested_deterministic"
+    },
+    "hash": "8814c16170d0e615b92848d270e3187ab5d350fca7e3b2fda86d415edf854d1b",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "aer_hash",
+      "sealed_hash": "29d652bdd816be3c5e179db7a783c16f13ad7b1c49793f92bfa6897c7eaa9ed9"
+    }
+  },
+  "transcript": {
+    "kind": "verdifax.artifact.transcript.v1",
+    "proof_hash_input": "b9faf37cb3b276a54c01d2108946af504d1e56d396b53c0ea7ba61c2e891ea19",
+    "transcript_hash": "be1842185a91fef7d2400b09c997cff5f1c44b54ada3106485916eff416103f7",
+    "scaffold": {
+      "is_scaffold": true,
+      "activated_by": "phase 6 (real ZK prover, winterfell)",
+      "note": "Transcript is currently the deterministic R1CS hash facade. Real Fiat-Shamir transcript bytes are emitted once the winterfell prover is wired (see ZK_PROVER_EVALUATION.md)."
+    },
+    "hash": "0f9f1efa97e53f23fbe7f5c2990a0c5ff33298093c4b318c4004f38762799b0f",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "transcript_hash",
+      "sealed_hash": "be1842185a91fef7d2400b09c997cff5f1c44b54ada3106485916eff416103f7"
+    }
+  },
+  "hardware_attestation": {
+    "kind": "verdifax.artifact.hw_attestation.v1",
+    "attestation_mode": "policy_scaffold",
+    "enclave_measurement": "8d38a69c617066e3b1acccead48b91839478a0d5240e910f298815d87d2c45e8",
+    "firmware_class": "self-attested-deterministic",
+    "secure_boot_state": "unverified",
+    "execution_environment": "containerized-fly-machine",
+    "pcr_selection": "sha256:0,1,2,3,4,5,6,7",
+    "tier4_blockers": [
+      "REAL_TEE_QUOTE_NOT_BOUND",
+      "PLATFORM_CERTIFICATE_CHAIN_NOT_VERIFIED",
+      "HARDWARE_BOUND_MODE_NOT_ENABLED_CURRENT_HORIZON"
+    ],
+    "scaffold": {
+      "is_scaffold": true,
+      "activated_by": "phase 7 (live cloud, TPM2 / SEV-SNP)",
+      "note": "Real attested hardware lands when the orchestrator is deployed on a SEV-SNP / vTPM2 cloud instance per PHASE5_HARDWARE_REQUIREMENTS.md. Until then this artifact is honest about being a policy scaffold."
+    },
+    "hash": "58d62ffc45b25ce574c1fd6766af20abe084184a609f6c43f25c2ccb5ca7006f",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "hardware_attestation_hash",
+      "sealed_hash": "8d38a69c617066e3b1acccead48b91839478a0d5240e910f298815d87d2c45e8"
+    }
+  },
+  "leakage_bundle": {
+    "kind": "verdifax.artifact.leakage.v1",
+    "constant_time_compliant": true,
+    "timing_variance_observed": false,
+    "mitigations": [
+      "constant_time_execution",
+      "deterministic_kernel_scheduling"
+    ],
+    "scaffold": {
+      "is_scaffold": true,
+      "activated_by": "constant-time booleans derived from per-run measurement",
+      "note": "Both booleans are design declarations of the deterministic scheduler, not per-run measurements. Per-stage wall-clock timing is measured on every run and sealed separately in the runtime timing section; these booleans are not derived from it."
+    },
+    "hash": "5a127113f1aa5243030fd199167dc34a687fcfa5f7a805cc309bfb4d9d7b2f8d",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "leakage_bundle_hash",
+      "sealed_hash": "6f6837bd9d91f5672ae898164a7cf6394607feb9c4994c9f84e993eefce936d4"
+    }
+  },
+  "zksp_binding": {
+    "kind": "verdifax.artifact.zksp_binding.v1",
+    "proving_system": "DETERMINISTIC_R1CS_TRANSITIONAL_PROVER",
+    "verification_status": "SCAFFOLD_R1CS_HASH_FACADE",
+    "binds_to": [
+      "envelope_id",
+      "aer_hash",
+      "program_id",
+      "registry_record_hash"
+    ],
+    "scaffold": {
+      "is_scaffold": true,
+      "activated_by": "phase 6 (real ZK prover, winterfell)",
+      "note": "Verification status reflects the transitional R1CS hash facade. Real STARK proof bytes land when winterfell is wired."
+    },
+    "hash": "316240a5bbebb998c0e500e9d5094bb36dd5422c530e1db8fd52237884bdefd0",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "zksp_binding_hash",
+      "sealed_hash": "f2eea9de31f18116cf0ee1452b56280dc01bb195e03c94969c226010b66e2245"
+    }
+  },
+  "migration_token": {
+    "kind": "verdifax.artifact.migration_token.v1",
+    "from_version": "v1",
+    "to_version": "v1",
+    "state_hash": "3c2ecf0984c06675e3daae373002e6163e39d8932d85a31e7097904497dfea31",
+    "hash": "1fdc1e98a1be0c756fb3ca5f8953c00e855f2f16199c7b5ebcac6d4a89862352",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "migration_token_hash",
+      "sealed_hash": "3c2ecf0984c06675e3daae373002e6163e39d8932d85a31e7097904497dfea31"
+    }
+  },
+  "replay_fingerprint": {
+    "kind": "verdifax.artifact.replay.v1",
+    "deterministic_inputs": [
+      "payload_hash",
+      "program_id",
+      "route_id",
+      "registry_record_hash"
+    ],
+    "expected_output_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+    "hash": "a1e9dac93920bc2c9b4dd1ab8487a88fe4278a5e6ae5ac7add93a82a2cf7cbc9",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "replay_fingerprint",
+      "sealed_hash": "35423c82721331e682ec1bd0e598d8d746e86ff94ddda2bcd199fb756869ec0f"
+    }
+  },
+  "pote_proof": {
+    "kind": "verdifax.artifact.pote.v1",
+    "proof_type": "proof_of_transparent_execution",
+    "execution_trace_hash": "29d652bdd816be3c5e179db7a783c16f13ad7b1c49793f92bfa6897c7eaa9ed9",
+    "log_entry_id": "mock-37bf64938e1b3d4a",
+    "scaffold": {
+      "is_scaffold": true,
+      "activated_by": "production runs anchored to Sigstore Rekor (VERDIFAX_LEDGER_MODE=rekor)",
+      "note": "This run was sealed in mock-ledger mode. Production runs anchored to the live Sigstore Rekor transparency log carry a real signed checkpoint, integrated time, and Merkle inclusion proof, and the PoteProof scaffold flag is cleared accordingly."
+    },
+    "hash": "e571cbca1371e5ae0b76debe8ed3a7e7357f5a51722efc9bdd20a60f55720872",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "pote_proof_hash",
+      "sealed_hash": "247782eca761a3129c3745c8f204f5b9cdb929767accf4be6b9f89a4a9f0d4e4"
+    }
+  },
+  "final_vfa": {
+    "kind": "verdifax.artifact.final_vfa.v1",
+    "envelope_hash": "30d7a82166140dadd8a55af18168b809f3cb8bca75c19919870eeb7e37e4638f",
+    "transport_hash": "474d611e9dd49e8d2e02495ccefdda3b8c3eae3be005074ad52bc5cefea4254c",
+    "epa_hash": "4dc47720f601869b6c47c0e0485ae553f083a9bf74cec35b410acf506cb926a8",
+    "efa_hash": "d12f0e7f162119d0e7a6042cdaa829bff7acfe6449033cc5059ce96f203125dd",
+    "aer_hash": "29d652bdd816be3c5e179db7a783c16f13ad7b1c49793f92bfa6897c7eaa9ed9",
+    "transcript_hash": "be1842185a91fef7d2400b09c997cff5f1c44b54ada3106485916eff416103f7",
+    "hardware_attestation_hash": "8d38a69c617066e3b1acccead48b91839478a0d5240e910f298815d87d2c45e8",
+    "leakage_bundle_hash": "6f6837bd9d91f5672ae898164a7cf6394607feb9c4994c9f84e993eefce936d4",
+    "zksp_binding_hash": "f2eea9de31f18116cf0ee1452b56280dc01bb195e03c94969c226010b66e2245",
+    "migration_token_hash": "3c2ecf0984c06675e3daae373002e6163e39d8932d85a31e7097904497dfea31",
+    "replay_fingerprint": "35423c82721331e682ec1bd0e598d8d746e86ff94ddda2bcd199fb756869ec0f",
+    "pote_proof_hash": "247782eca761a3129c3745c8f204f5b9cdb929767accf4be6b9f89a4a9f0d4e4",
+    "independent_verified": true,
+    "hash": "d63f588371f6ea32ef7ceaa3fd1cd352b7912ade8eabda240160bbff8448f294",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "final_vfa_hash",
+      "sealed_hash": "c6669713779f669c8c206154ae3d4842a47ad0382443f51724fbbd637e92d289"
+    }
+  },
+  "request_substance": {
+    "kind": "verdifax.request_substance.v1",
+    "prompt": {},
+    "output": {},
+    "cost": {},
+    "latency": {
+      "total_ms": 0
+    },
+    "origin": {},
+    "authentication": {
+      "method": "anonymous"
+    },
+    "hash": "9ac095e2caceb5e300aad7a5097b10d0c3b2410c5905e8611883bbf1b2274dc4",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "request_substance",
+      "sealed_hash": "9ac095e2caceb5e300aad7a5097b10d0c3b2410c5905e8611883bbf1b2274dc4"
+    }
+  },
+  "authorization_chain": {
+    "kind": "verdifax.authorization_chain.v1",
+    "human_in_loop": {
+      "required": false,
+      "performed": false
+    },
+    "segregation_of_duties": {
+      "required": false,
+      "satisfied": false
+    },
+    "hash": "358ac89afe66c6d12d381118ad10969933962167b3f081ae751960befd705509",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "authorization_chain",
+      "sealed_hash": "358ac89afe66c6d12d381118ad10969933962167b3f081ae751960befd705509"
+    }
+  },
+  "regulatory_scaffolding": {
+    "kind": "verdifax.regulatory_scaffolding.v1",
+    "policy_snapshot": {
+      "policy_id": "",
+      "policy_version": "",
+      "policy_hash": ""
+    },
+    "data_classification": {},
+    "data_residency": {
+      "processing_region": "self-host",
+      "storage_region": "self-host"
+    },
+    "retention_policy": {
+      "retention_days": 0,
+      "legal_hold": false,
+      "deletion_eligible": false,
+      "gdpr_right_to_erase": false
+    },
+    "hash": "073a59af60f0f7e3f8d17f8b02d9ff796e8b5328978d3b4156c395c54dbeb34f",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "regulatory_scaffolding",
+      "sealed_hash": "073a59af60f0f7e3f8d17f8b02d9ff796e8b5328978d3b4156c395c54dbeb34f"
+    }
+  },
+  "causal_graph": {
+    "kind": "verdifax.causal_graph.v1",
+    "hash": "d5b4c6da6f5859a76b4eb2a5ea97f7d88ea746d0d98ff2619cc61deb02b82605",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "causal_graph",
+      "sealed_hash": "d5b4c6da6f5859a76b4eb2a5ea97f7d88ea746d0d98ff2619cc61deb02b82605"
+    }
+  },
+  "system_provenance": {
+    "kind": "verdifax.system_provenance.v1",
+    "orchestrator_version": "0.3.0-dev",
+    "orchestrator_git_sha": "unknown",
+    "build_provenance": {
+      "slsa_level": 0,
+      "builder_id": "local",
+      "source_repo": "github.com/Verdifax/verdifax-orchestrator",
+      "source_commit_sha": "unknown"
+    },
+    "kernel_versions": [
+      {
+        "kernel": "DSE",
+        "version": "v1.3.2"
+      },
+      {
+        "kernel": "TOK",
+        "version": "v1.0.0"
+      },
+      {
+        "kernel": "DSC",
+        "version": "v1.0.0"
+      },
+      {
+        "kernel": "NREP",
+        "version": "v1.0.0"
+      },
+      {
+        "kernel": "AIVP",
+        "version": "v1.0.0"
+      },
+      {
+        "kernel": "DCAE",
+        "version": "v1.0.0"
+      }
+    ],
+    "environment": {
+      "cloud": "self_hosted",
+      "region": "self-host",
+      "os": "darwin",
+      "arch": "arm64",
+      "go_version": "go1.27.5",
+      "hostname": "MacBook-Air-2.local"
+    },
+    "hash": "6400688a09af42642da45bc02cc5607c69b5a6669a90974e56463298cf388e84",
+    "seal": {
+      "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+      "seal_field": "system_provenance",
+      "sealed_hash": "6400688a09af42642da45bc02cc5607c69b5a6669a90974e56463298cf388e84"
+    }
+  },
+  "reproducibility_context": {
+    "declared": false,
+    "hash": "a810c57f4e9b03879f484377c4a931981a4644e4d897baaa29b060244f455b9a"
+  },
+  "rekor_anchor": {
+    "backend": "mock",
+    "log_entry_id": "mock-37bf64938e1b3d4a",
+    "log_id": "",
+    "leaf_hash": "206ea5e03526635bd91fd8c4ea36408e4e952e87b53d60e9e372b6d86f8b1bec",
+    "log_index": 0,
+    "tree_size": 0,
+    "root_hash": "",
+    "inclusion_path": null,
+    "checkpoint": "",
+    "signed_entry_timestamp": "",
+    "integrated_time": 0,
+    "input_nonce": "1797535170931248000"
+  },
+  "aivp_t4": {
+    "outcome": "release",
+    "pia_hash": "3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a",
+    "adapter_id": "mock-claude",
+    "ai_output_hash": "",
+    "decision": "release",
+    "halt_receipt_hash": ""
+  },
+  "nrep": {
+    "actor_id": "",
+    "public_key": "",
+    "signature": ""
+  },
+  "formal_verification": {
+    "kind": "verdifax.formal_verification.v1",
+    "repo": "github.com/Verdifax/lean-verdifax",
+    "commit_sha": "5ff588907baeb7dad78d1c69bd6b6ac494e1d879",
+    "toolchain": "leanprover/lean4:v4.8.0",
+    "modules": [
+      "Verdifax.Canonical",
+      "Verdifax.Pipeline",
+      "Verdifax.Determinism",
+      "Verdifax.R1CS",
+      "Verdifax.AxiomAudit"
+    ],
+    "theorems": [
+      "Verdifax.encode_deterministic",
+      "Verdifax.encode_injective",
+      "Verdifax.encode_version_binding",
+      "Verdifax.hash_deterministic",
+      "Verdifax.hash_injective",
+      "Verdifax.hash_version_binding",
+      "Verdifax.pipeline_determinism",
+      "Verdifax.run_completed_sound",
+      "Verdifax.run_halted_sound",
+      "Verdifax.run_denied_sound",
+      "Verdifax.manifest_binding",
+      "Verdifax.R1CS.satSystem_append"
+    ],
+    "axiom_footprint": "kernel-checked; encoding, hash-layer, and R1CS theorems depend on no axioms; pipeline theorems depend only on propext, Classical.choice, Quot.sound; CI rejects unproven placeholders and ad-hoc axioms",
+    "scope": "Kernel-checked theorems about a Lean model of the pipeline: canonical-encoding determinism and injectivity, hash-layer lifting under an explicit collision-freedom assumption, policy-gate soundness, budget-halt token preservation, and manifest binding (equal sealed manifests force identical admitted inputs and outcomes). Model-level verification only: byte-format fidelity of the model to the production Go implementation is disclosed roadmap. No zero-knowledge property is claimed; the ZK prover remains a disclosed scaffold.",
+    "manifest_hash": "9ec9a7cf42900bf057e01d422f521154ca03e6160abd29a3aa331e3894c9ee8f",
+    "hash": "58b8d1e32981c19ecb76ff5aeb89aaa1829a1467415f121343f843c4db689c9c"
+  },
+  "nrep_section_hash": "83adce4bf0c780a3fbd97b76e9923141f2534450fc41c7043361cd05759ea494",
+  "scaffold_flags_hash": "fd6b4df097819fa7c548767b6af2d10a307905350a2ab65ffdc37528d72e94dd",
+  "runtime_timing_hash": "45cdd411647fdaeb3ed6e1ccad4905b5dcebfdd21ad9d36e4a6a36e62d78542b",
+  "pre_anchor": [
+    {
+      "name": "program_id",
+      "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "route_id",
+      "value": "r"
+    },
+    {
+      "name": "registry_record_hash",
+      "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "name": "clock_epoch",
+      "value": "2026-12-17T19:19:30.931213Z"
+    },
+    {
+      "name": "attested_digest",
+      "value": "a84a53c6c3d6149d3f9ca663736571e7951ea14eec0814681ac9c6e3215d2f1d"
+    },
+    {
+      "name": "input_hash",
+      "value": "1c534fa713cabcca1b0e20e4f2391303db5695758bff5356e0bc8701dc63d24d"
+    },
+    {
+      "name": "envelope_id",
+      "value": "env-1c534fa713cabcca"
+    },
+    {
+      "name": "envelope_hash",
+      "value": "30d7a82166140dadd8a55af18168b809f3cb8bca75c19919870eeb7e37e4638f"
+    },
+    {
+      "name": "transport_hash",
+      "value": "474d611e9dd49e8d2e02495ccefdda3b8c3eae3be005074ad52bc5cefea4254c"
+    },
+    {
+      "name": "epa_hash",
+      "value": "4dc47720f601869b6c47c0e0485ae553f083a9bf74cec35b410acf506cb926a8"
+    },
+    {
+      "name": "efa_hash",
+      "value": "d12f0e7f162119d0e7a6042cdaa829bff7acfe6449033cc5059ce96f203125dd"
+    },
+    {
+      "name": "aer_hash",
+      "value": "29d652bdd816be3c5e179db7a783c16f13ad7b1c49793f92bfa6897c7eaa9ed9"
+    },
+    {
+      "name": "execution_ids",
+      "value": "b14965b1a282dbcc3bb21ba0915aa6e516a0a7bb94c1b0310208ce9644625a0b,5212ac852d6c0eaaf78e90a45d24151519f4e13654e071ff2918edf753830916,63e0124bc45617234caccec3c6ff47debd599f1c95f35896774396e9418349b0,8fca4ded0ed7648482583c148fcbcdf1f6305ee77b4f3a4c586db62e9cb0b594,3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a,558f04d508919f338e4466696140577e2f845d301c44a9e19e02f90647b41e1d"
+    },
+    {
+      "name": "pepg_outcome",
+      "value": "skipped"
+    },
+    {
+      "name": "allow_token_hash",
+      "value": ""
+    },
+    {
+      "name": "deny_receipt_hash",
+      "value": ""
+    },
+    {
+      "name": "aivp_outcome",
+      "value": "release"
+    },
+    {
+      "name": "aivp_adapter_id",
+      "value": "mock-claude"
+    },
+    {
+      "name": "aivp_pia_hash",
+      "value": "3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a"
+    },
+    {
+      "name": "aivp_ai_output_hash",
+      "value": ""
+    },
+    {
+      "name": "aivp_halt_receipt_hash",
+      "value": ""
+    },
+    {
+      "name": "transcript_hash",
+      "value": "be1842185a91fef7d2400b09c997cff5f1c44b54ada3106485916eff416103f7"
+    },
+    {
+      "name": "hardware_attestation_hash",
+      "value": "8d38a69c617066e3b1acccead48b91839478a0d5240e910f298815d87d2c45e8"
+    },
+    {
+      "name": "leakage_bundle_hash",
+      "value": "6f6837bd9d91f5672ae898164a7cf6394607feb9c4994c9f84e993eefce936d4"
+    },
+    {
+      "name": "zksp_binding_hash",
+      "value": "f2eea9de31f18116cf0ee1452b56280dc01bb195e03c94969c226010b66e2245"
+    },
+    {
+      "name": "formal_verifier_status",
+      "value": "SCAFFOLD_R1CS_HASH_FACADE"
+    },
+    {
+      "name": "migration_token_hash",
+      "value": "3c2ecf0984c06675e3daae373002e6163e39d8932d85a31e7097904497dfea31"
+    },
+    {
+      "name": "replay_fingerprint",
+      "value": "35423c82721331e682ec1bd0e598d8d746e86ff94ddda2bcd199fb756869ec0f"
+    },
+    {
+      "name": "nrep_actor_id",
+      "value": ""
+    },
+    {
+      "name": "nrep_public_key",
+      "value": ""
+    },
+    {
+      "name": "nrep_signature",
+      "value": ""
+    },
+    {
+      "name": "nrep_signed_at",
+      "value": ""
+    },
+    {
+      "name": "scaffold_flags_hash",
+      "value": "fd6b4df097819fa7c548767b6af2d10a307905350a2ab65ffdc37528d72e94dd"
+    },
+    {
+      "name": "complete_record_anchor",
+      "value": "required"
+    },
+    {
+      "name": "anchoring_window_seconds",
+      "value": "600"
+    }
+  ],
+  "pre_anchor_digest": "6f21341edaaf5ec9d219cf7d3a5a32e1218ebca8ad043471047eb1199d58a95f",
+  "attested_digest": "a84a53c6c3d6149d3f9ca663736571e7951ea14eec0814681ac9c6e3215d2f1d",
+  "runtime_timing": [
+    {
+      "stage": "dog",
+      "duration_nanos": 21166
+    },
+    {
+      "stage": "pepg",
+      "duration_nanos": 23209
+    },
+    {
+      "stage": "program",
+      "duration_nanos": 791
+    },
+    {
+      "stage": "dtl",
+      "duration_nanos": 46667
+    },
+    {
+      "stage": "dkec",
+      "duration_nanos": 23708
+    },
+    {
+      "stage": "ccv",
+      "duration_nanos": 125
+    },
+    {
+      "stage": "macc",
+      "duration_nanos": 667
+    },
+    {
+      "stage": "aivp_t4",
+      "duration_nanos": 22750
+    },
+    {
+      "stage": "hardware_aer",
+      "duration_nanos": 13708
+    },
+    {
+      "stage": "tok_dsc",
+      "duration_nanos": 14000
+    },
+    {
+      "stage": "nrep",
+      "duration_nanos": 84
+    },
+    {
+      "stage": "zksp",
+      "duration_nanos": 1291
+    },
+    {
+      "stage": "phase4",
+      "duration_nanos": 1500
+    }
+  ],
+  "execution_record": {
+    "kind": "verdifax.execution_record.v1",
+    "formula": "aer.v1",
+    "input_hash": "1c534fa713cabcca1b0e20e4f2391303db5695758bff5356e0bc8701dc63d24d",
+    "transport_hash": "474d611e9dd49e8d2e02495ccefdda3b8c3eae3be005074ad52bc5cefea4254c",
+    "execution_control_hash": "8fb61330062aa40f0bf5c5478a195e85651dc81b859b3c6230a387ff0a5e9b17",
+    "program_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "kernel_output_ids": [
+      "b14965b1a282dbcc3bb21ba0915aa6e516a0a7bb94c1b0310208ce9644625a0b",
+      "5212ac852d6c0eaaf78e90a45d24151519f4e13654e071ff2918edf753830916",
+      "63e0124bc45617234caccec3c6ff47debd599f1c95f35896774396e9418349b0",
+      "8fca4ded0ed7648482583c148fcbcdf1f6305ee77b4f3a4c586db62e9cb0b594",
+      "3c09997b8cfd14dd10fc50345d52ebd404f43c38b12cef8c2c30535429bfc58a",
+      "558f04d508919f338e4466696140577e2f845d301c44a9e19e02f90647b41e1d"
+    ],
+    "hardware_attestation_hash": "24bb55af849ee40add8ef25953f68099983f032cd5678ed5fee411dc0ab2eae5",
+    "hardware_attested": false,
+    "aer_hash": "29d652bdd816be3c5e179db7a783c16f13ad7b1c49793f92bfa6897c7eaa9ed9",
+    "proof_hash": "b9faf37cb3b276a54c01d2108946af504d1e56d396b53c0ea7ba61c2e891ea19",
+    "control_formula": "exec.control.v2",
+    "admission": {
+      "sequence_id": "seq-00000000000000000001",
+      "envelope_hash": "30d7a82166140dadd8a55af18168b809f3cb8bca75c19919870eeb7e37e4638f",
+      "admission_hash": "0b0e63e97cbe872a6faf3af45a584e108e3ed2cb8248aba6e5e1ab7f549613a5"
+    },
+    "control_transitions": [
+      {
+        "from": "received",
+        "event": "admit",
+        "to": "admitted",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "aa8658952970047aec10698cc54498ed4c737ae4be308661bf60884b7aa8f8da"
+      },
+      {
+        "from": "admitted",
+        "event": "check_policy",
+        "to": "policy_checked",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "a83875be44df50883e4caa196ab819e2f462c959e60764b5459f1d2f323ef1c7"
+      },
+      {
+        "from": "policy_checked",
+        "event": "authorize_program",
+        "to": "program_authorized",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "f7fd3ae47c3abdadcad1f1f8bb225e7f8514587306f1e6bb77395311fdfc8b27"
+      },
+      {
+        "from": "program_authorized",
+        "event": "transport",
+        "to": "transported",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "58a180bf319431823d058ae4048e56edf879761b524e28a7ea22066e1183b464"
+      },
+      {
+        "from": "transported",
+        "event": "execute_kernels",
+        "to": "kernels_executed",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "63e0124bc45617234caccec3c6ff47debd599f1c95f35896774396e9418349b0"
+      },
+      {
+        "from": "kernels_executed",
+        "event": "check_constraints",
+        "to": "constraints_checked",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "a160f5f8a326bc2bb8f1b4822f364f5ef551203a4ffc8dceb634ac0ffc17e6e4"
+      },
+      {
+        "from": "constraints_checked",
+        "event": "check_coordination",
+        "to": "coordination_checked",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "9bafb56adb5ebcc6eea99587f275ee3c02b05fc9785ceae5412a4b208759a62b"
+      },
+      {
+        "from": "coordination_checked",
+        "event": "verify_ai",
+        "to": "ai_verified",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "d77f37dc7fa405b19a08c5fa093ed37f6ce023836b2155b1d6214a0140ac19e9"
+      },
+      {
+        "from": "ai_verified",
+        "event": "complete",
+        "to": "kernels_complete",
+        "clock": "2026-12-17T19:19:30.931213Z",
+        "hash": "8f7d9d61acf0a60579079cc97dd6e8177f5f19c4b63bab70102025e6d8d711a6"
+      }
+    ],
+    "hardware_requirement": {
+      "value": "not_required",
+      "source": "account"
+    }
+  },
+  "bundle_hash": "52b1a6df0d1cbe67f49dc5cb605a5af5bc71edd929f9cec37fb57e5a44384c5c",
+  "bundle_anchor": {
+    "kind": "verdifax.bundle_anchor.v1",
+    "digest_form": "verdifax.bundle.anchor.v1",
+    "anchored_digest": "cb443d27195ecc7af783aed4d42132e0ea2b22fb507d0e3f8aa40887d1a9d4a6",
+    "backend": "mock",
+    "log_entry_id": "mock-b1c3549a21a9056b",
+    "log_id": "",
+    "leaf_hash": "dfbf5009db129b19d90040255d3c4925de01998779f83db1d4532d21ec6093d5",
+    "log_index": 0,
+    "tree_size": 0,
+    "root_hash": "",
+    "inclusion_path": null,
+    "checkpoint": "",
+    "signed_entry_timestamp": "",
+    "integrated_time": 0
+  }
+}

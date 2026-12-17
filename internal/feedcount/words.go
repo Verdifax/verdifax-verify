@@ -146,6 +146,7 @@ func AccountChangeWords(action string) string {
 		"setting.verdifax_deletion":       "record deletion by Verdifax",
 		"setting.verdifax_stop":           "account stop by Verdifax",
 		"setting.owner_reads":             "owner reads",
+		"setting.hardware":                "hardware requirement",
 		"webhook.subscribed":              "event address added",
 		"webhook.deleted":                 "event address removed",
 	}

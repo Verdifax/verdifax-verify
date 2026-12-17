@@ -58,6 +58,11 @@ const (
 	// what is published. Blocked until the owner allows it, signed by the
 	// owner's request key and sealed in the feed.
 	AccountSettingOwnerReads = "setting.owner_reads"
+	// AccountSettingHardware (decided by Robert, December 17, 2026): whether
+	// a run of the account must carry a verified hardware report. The value
+	// is a hardware setting (CheckHardwareSetting). Signed by the owner's
+	// request key and sealed in the feed; only the owner changes it.
+	AccountSettingHardware = "setting.hardware"
 	// AccountWebhookSubscribed and AccountWebhookDeleted (round 62): the
 	// owner added or removed an address that receives a copy of the
 	// account's events. The value is WebhookValue: the SHA-256 of the
@@ -195,7 +200,9 @@ type accountChangeRule struct {
 	keyHolder, approval             bool
 	publicKeyValue                  bool
 	webhookValue                    bool
-	values                          []string
+	// hardwareValue marks a change whose value is a hardware setting.
+	hardwareValue bool
+	values        []string
 }
 
 var accountChangeRules = map[string]accountChangeRule{
@@ -212,6 +219,7 @@ var accountChangeRules = map[string]accountChangeRule{
 	// Round 64: the owner's setting that allows or blocks Verdifax's stop.
 	AccountSettingVerdifaxStop: {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
 	AccountSettingOwnerReads:   {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
+	AccountSettingHardware:     {ownerMay: true, hardwareValue: true},
 	AccountWebhookSubscribed:   {ownerMay: true, webhookValue: true},
 	AccountWebhookDeleted:      {ownerMay: true, webhookValue: true},
 }
@@ -220,7 +228,7 @@ var accountChangeRules = map[string]accountChangeRule{
 var AccountChangeActions = []string{AccountCreated, AccountRequestKeyCleared, AccountKeyTierSet, AccountKeySubmitterClassSet,
 	AccountKeyBillingSet, AccountOwnerKeyReplacement, AccountSettingOwnerReplace, AccountSettingVerdifaxDelete,
 	AccountRequestKeyRegistered, AccountRequestKeyRotated, AccountWebhookSubscribed, AccountWebhookDeleted,
-	AccountSettingVerdifaxStop, AccountSettingOwnerReads}
+	AccountSettingVerdifaxStop, AccountSettingOwnerReads, AccountSettingHardware}
 
 // IsRequestKeyAction reports a change to one key's request key: registered,
 // rotated or cleared.
@@ -282,6 +290,8 @@ func (c *AccountChange) Validate() error {
 		return errors.New("account change: value is not one this action takes")
 	case rule.publicKeyValue && !validBase64Len(c.Value, ed25519.PublicKeySize):
 		return errors.New("account change: a registered or rotated request key's value is its base64 Ed25519 public key")
+	case rule.hardwareValue && CheckHardwareSetting(c.Value) != nil:
+		return errors.New("account change: a hardware setting's value is " + `"required", "not_required" or "required:" with its platforms`)
 	case rule.webhookValue && !webhookValuePattern.MatchString(c.Value):
 		return errors.New("account change: a webhook change's value is sha256=<the address's SHA-256> kinds=<all, or the kinds joined with commas>")
 	case rule.values == nil && (c.Value == "" || len(c.Value) > 200):
