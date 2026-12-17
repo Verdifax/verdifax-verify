@@ -2,6 +2,19 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.47.1: built with Go 1.27.5
+
+The same verification code as v0.47.0 (only the version string changes),
+built with Go 1.27.5, which fixes four Go standard-library advisories
+(GO-2026-7052 and GO-2026-7051 in net/http's HTTP/2 and IDNA handling,
+GO-2026-7049 in net/http's HTTPS proxy connection pooling, and
+GO-2026-7038 in encoding/json's error handling). The verifier reaches
+net/http only as a client of the public log; no check, verdict or exit
+code changes. Every workflow (tests, fuzzing, CodeQL and release) now
+uses Go 1.27.5, and `govulncheck` reports no vulnerabilities. v0.47.0 was
+tagged but published no binaries: its release stopped at that
+`govulncheck` step. Build v0.47.0's checks from v0.47.1.
+
 ### v0.47.0: the run state machine's steps, recomputed
 
 - A record whose execution record names `control_formula`
