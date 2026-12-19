@@ -63,6 +63,13 @@ const (
 	// is a hardware setting (CheckHardwareSetting). Signed by the owner's
 	// request key and sealed in the feed; only the owner changes it.
 	AccountSettingHardware = "setting.hardware"
+	// AccountSettingSkipGapsAfterCleanHandoff (decided by Robert, December
+	// 18, 2026): after a restore, every chain of the account gets a sealed
+	// restore gap (blocked, the default), or none when the machine that
+	// stopped did so in order and the restored database holds every place
+	// it had (allowed). Signed by the owner's request key and sealed in the
+	// feed; only the owner changes it.
+	AccountSettingSkipGapsAfterCleanHandoff = "setting.skip_gaps_after_clean_handoff"
 	// AccountWebhookSubscribed and AccountWebhookDeleted (round 62): the
 	// owner added or removed an address that receives a copy of the
 	// account's events. The value is WebhookValue: the SHA-256 of the
@@ -217,18 +224,19 @@ var accountChangeRules = map[string]accountChangeRule{
 	AccountSettingOwnerReplace:   {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
 	AccountSettingVerdifaxDelete: {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
 	// Round 64: the owner's setting that allows or blocks Verdifax's stop.
-	AccountSettingVerdifaxStop: {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
-	AccountSettingOwnerReads:   {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
-	AccountSettingHardware:     {ownerMay: true, hardwareValue: true},
-	AccountWebhookSubscribed:   {ownerMay: true, webhookValue: true},
-	AccountWebhookDeleted:      {ownerMay: true, webhookValue: true},
+	AccountSettingVerdifaxStop:              {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
+	AccountSettingOwnerReads:                {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
+	AccountSettingHardware:                  {ownerMay: true, hardwareValue: true},
+	AccountSettingSkipGapsAfterCleanHandoff: {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
+	AccountWebhookSubscribed:                {ownerMay: true, webhookValue: true},
+	AccountWebhookDeleted:                   {ownerMay: true, webhookValue: true},
 }
 
 // AccountChangeActions lists every account-change action, in a fixed order.
 var AccountChangeActions = []string{AccountCreated, AccountRequestKeyCleared, AccountKeyTierSet, AccountKeySubmitterClassSet,
 	AccountKeyBillingSet, AccountOwnerKeyReplacement, AccountSettingOwnerReplace, AccountSettingVerdifaxDelete,
 	AccountRequestKeyRegistered, AccountRequestKeyRotated, AccountWebhookSubscribed, AccountWebhookDeleted,
-	AccountSettingVerdifaxStop, AccountSettingOwnerReads, AccountSettingHardware}
+	AccountSettingVerdifaxStop, AccountSettingOwnerReads, AccountSettingHardware, AccountSettingSkipGapsAfterCleanHandoff}
 
 // IsRequestKeyAction reports a change to one key's request key: registered,
 // rotated or cleared.

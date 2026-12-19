@@ -2,6 +2,16 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.49.0: the owner's setting for restore gaps after a clean handoff
+
+- The account feed knows `setting.skip_gaps_after_clean_handoff`, the
+  owner's change to whether the account's chains get restore gaps after
+  a handoff that lost nothing. Its value is `blocked` (the default:
+  every chain gets its gap after every restore) or `allowed`. It is
+  signed by the owner key's request key like the other settings.
+- Restore gaps are checked as before: a chain may skip places only
+  through a restore gap or an interrupted record that names them.
+
 ### v0.48.0: the hardware requirement a run ran under
 
 - A record whose execution record carries `hardware_requirement`

@@ -55,6 +55,7 @@ func TestAccountChangeDeciders(t *testing.T) {
 		sealedAccountChange(AccountSettingVerdifaxStop, DecidedByOwner, 0, SettingBlocked),
 		sealedAccountChange(AccountSettingOwnerReads, DecidedByOwner, 0, SettingAllowed),
 		sealedAccountChange(AccountSettingHardware, DecidedByOwner, 0, HardwareNotRequired),
+		sealedAccountChange(AccountSettingSkipGapsAfterCleanHandoff, DecidedByOwner, 0, SettingAllowed),
 		requestKeyChange(AccountRequestKeyRegistered, DecidedByOwner, publicOf(testHolderKey), nil),
 		requestKeyChange(AccountRequestKeyRotated, DecidedByOwner, publicOf(testNextKey), approve(testHolderKey, publicOf(testNextKey))),
 		requestKeyChange(AccountRequestKeyCleared, DecidedByOwner, "", approve(testHolderKey, "")),

@@ -134,21 +134,22 @@ func responseTimeFigureWords(rest string) string {
 // action this table does not hold is printed as sealed.
 func AccountChangeWords(action string) string {
 	words := map[string]string{
-		"account.created":                 "account created",
-		"request_key.registered":          "request key registered",
-		"request_key.rotated":             "request key replaced",
-		"request_key.cleared":             "request key cleared",
-		"key.tier_set":                    "key tier set",
-		"key.submitter_class_set":         "key submitter class set",
-		"key.billing_set":                 "key billing set",
-		"owner_key.replacement_requested": "owner key replacement requested",
-		"setting.owner_replacement":       "owner key replacement by Verdifax",
-		"setting.verdifax_deletion":       "record deletion by Verdifax",
-		"setting.verdifax_stop":           "account stop by Verdifax",
-		"setting.owner_reads":             "owner reads",
-		"setting.hardware":                "hardware requirement",
-		"webhook.subscribed":              "event address added",
-		"webhook.deleted":                 "event address removed",
+		"account.created":                       "account created",
+		"request_key.registered":                "request key registered",
+		"request_key.rotated":                   "request key replaced",
+		"request_key.cleared":                   "request key cleared",
+		"key.tier_set":                          "key tier set",
+		"key.submitter_class_set":               "key submitter class set",
+		"key.billing_set":                       "key billing set",
+		"owner_key.replacement_requested":       "owner key replacement requested",
+		"setting.owner_replacement":             "owner key replacement by Verdifax",
+		"setting.verdifax_deletion":             "record deletion by Verdifax",
+		"setting.verdifax_stop":                 "account stop by Verdifax",
+		"setting.owner_reads":                   "owner reads",
+		"setting.hardware":                      "hardware requirement",
+		"setting.skip_gaps_after_clean_handoff": "restore gaps skipped after a clean handoff",
+		"webhook.subscribed":                    "event address added",
+		"webhook.deleted":                       "event address removed",
 	}
 	if w, ok := words[action]; ok {
 		return w

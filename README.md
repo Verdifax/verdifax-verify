@@ -350,6 +350,12 @@ so removing or changing it after anchoring fails the complete-record
 anchor. A record without `hardware_requirement` was built before then
 and is read as before.
 
+**Also knows, since v0.49.0:** the owner's account setting
+`setting.skip_gaps_after_clean_handoff` in the account feed (`blocked`
+by default, or `allowed`), signed by the owner key's request key like
+the other settings. A chain still skips places only through a restore
+gap or an interrupted record that names them.
+
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,
 rebuilt from this run's `envelope_id`, `aer_hash` and `signed_at` and
