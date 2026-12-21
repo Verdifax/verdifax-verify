@@ -148,6 +148,9 @@ func AccountChangeWords(action string) string {
 		"setting.owner_reads":                   "owner reads",
 		"setting.hardware":                      "hardware requirement",
 		"setting.skip_gaps_after_clean_handoff": "restore gaps skipped after a clean handoff",
+		"setting.program_check":                 "program check",
+		"program.registered":                    "program registered",
+		"program.revoked":                       "program revoked",
 		"webhook.subscribed":                    "event address added",
 		"webhook.deleted":                       "event address removed",
 	}

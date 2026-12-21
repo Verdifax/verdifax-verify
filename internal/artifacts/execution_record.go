@@ -71,6 +71,9 @@ type ExecutionRecord struct {
 	// The hardware requirement the run ran under (December 17, 2026).
 	// Absent on records sealed before it.
 	HardwareRequirement *HardwareRequirement `json:"hardware_requirement,omitempty"`
+	// The program requirement the run ran under (December 20, 2026).
+	// Absent on records sealed before it.
+	ProgramRequirement *ProgramRequirement `json:"program_requirement,omitempty"`
 }
 
 // ComputeAerV1 returns the aer.v1 record hash, or an error naming the

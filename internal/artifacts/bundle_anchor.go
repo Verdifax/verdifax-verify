@@ -120,6 +120,9 @@ const (
 	// hardware requirement the run ran under (December 17, 2026), so the
 	// requirement cannot be stripped or altered unseen.
 	executionRecordFormV3 = "verdifax.execution_record.section.v3"
+	// executionRecordFormV4 digests a v3 record that also discloses the
+	// program requirement the run ran under (December 20, 2026).
+	executionRecordFormV4 = "verdifax.execution_record.section.v4"
 	hardwareEvidenceForm  = "verdifax.hardware_evidence.v1"
 	poteLedgerForm        = "verdifax.pote_ledger.v1"
 	scaffoldNotesForm     = "verdifax.scaffold_notes.v1"
@@ -260,6 +263,31 @@ func ComputeExecutionRecordSectionHash(r *ExecutionRecord) string {
 			Form    string `json:"form"`
 			Present bool   `json:"present"`
 		}{executionRecordForm, false})
+	}
+	if r.ProgramRequirement != nil {
+		return MustCanonicalHash(struct {
+			Form                    string               `json:"form"`
+			Present                 bool                 `json:"present"`
+			Kind                    string               `json:"kind"`
+			Formula                 string               `json:"formula"`
+			InputHash               string               `json:"input_hash"`
+			TransportHash           string               `json:"transport_hash"`
+			ExecutionControlHash    string               `json:"execution_control_hash"`
+			ProgramHash             string               `json:"program_hash"`
+			KernelOutputIDs         []string             `json:"kernel_output_ids"`
+			HardwareAttestationHash string               `json:"hardware_attestation_hash"`
+			HardwareAttested        bool                 `json:"hardware_attested"`
+			AerHash                 string               `json:"aer_hash"`
+			ProofHash               string               `json:"proof_hash"`
+			ControlFormula          string               `json:"control_formula"`
+			Admission               *Admission           `json:"admission"`
+			ControlTransitions      []ControlTransition  `json:"control_transitions"`
+			HardwareRequirement     *HardwareRequirement `json:"hardware_requirement"`
+			ProgramRequirement      *ProgramRequirement  `json:"program_requirement"`
+		}{executionRecordFormV4, true, r.Kind, r.Formula, r.InputHash, r.TransportHash,
+			r.ExecutionControlHash, r.ProgramHash, r.KernelOutputIDs,
+			r.HardwareAttestationHash, r.HardwareAttested, r.AerHash, r.ProofHash,
+			r.ControlFormula, r.Admission, r.ControlTransitions, r.HardwareRequirement, r.ProgramRequirement})
 	}
 	if r.HardwareRequirement != nil {
 		return MustCanonicalHash(struct {

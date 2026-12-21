@@ -2,6 +2,27 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.50.0: the program check a run ran under
+
+- A record whose execution record carries `program_requirement`
+  discloses the program check the run ran under: `value` (`required` or
+  `not_required`) and `source` (`account`, `default` or `server`). The
+  new check `execution_record_program_requirement` fails an unknown
+  value or source, and a `server` source that does not require a
+  program. A required run was authorized before transport against the
+  program record whose hash is its `program_hash`.
+- The requirement is inside the anchored record digest, under the new
+  form `verdifax.execution_record.section.v4`, so a requirement removed
+  or changed after anchoring fails the complete-record anchor.
+- The account feed knows `setting.program_check`, the owner's change to
+  whether the account's runs must name a program the owner registered,
+  and `program.registered` and `program.revoked`, the owner adding a
+  program record to the account's own list or revoking one. The value
+  of the last two is the program record's hash. Each is signed by the
+  owner key's request key like the other settings.
+- Records without `program_requirement` were built before then and are
+  read as before.
+
 ### v0.49.0: the owner's setting for restore gaps after a clean handoff
 
 - The account feed knows `setting.skip_gaps_after_clean_handoff`, the

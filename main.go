@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.49.0"
+const Version = "0.50.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -1750,6 +1750,22 @@ func verifyExecutionRecord(b *artifacts.AuditBundle) []HashCheck {
 			got = "error: " + err.Error()
 		}
 		checks = append(checks, mk("execution_record_hardware_requirement", stated, got, false))
+	}
+	// Since v0.50.0: the program requirement the run ran under. "required"
+	// means the server authorized the run against a program record before
+	// transport: the account owner's own list (source account or default),
+	// or Verdifax's staff list (source server: for every run when the server
+	// enforces it, and for a Verdifax admin key's run). The
+	// record hash in program_hash is the record that authorized it; for an
+	// owner's list, the account's feed holds the owner's signed
+	// program.registered for it.
+	if req := rec.ProgramRequirement; req != nil {
+		stated := req.Value + " (" + req.Source + ")"
+		got := stated
+		if err := req.Check(); err != nil {
+			got = "error: " + err.Error()
+		}
+		checks = append(checks, mk("execution_record_program_requirement", stated, got, false))
 	}
 	return checks
 }

@@ -356,6 +356,25 @@ by default, or `allowed`), signed by the owner key's request key like
 the other settings. A chain still skips places only through a restore
 gap or an interrupted record that names them.
 
+**Also checks, since v0.50.0:** a record whose execution record carries
+`program_requirement` discloses the program check the run ran under:
+its `value` (`required` or `not_required`) and its `source` (`account`
+when the account's owner chose it, `default` when the owner had not,
+`server` when the server checked every run against its own program
+list). `required` means the server authorized the run before transport
+against a program record, and `program_hash` is that record's hash; on
+the account's own list each record is added by the owner's signed
+`program.registered` and taken away by `program.revoked` in the account
+feed. The check `execution_record_program_requirement` fails an unknown
+value or source, and a `server` source that does not require a program.
+The requirement is inside the anchored record digest (form
+`verdifax.execution_record.section.v4`), so removing or changing it
+after anchoring fails the complete-record anchor. The account feed also
+knows `setting.program_check`, `program.registered` and
+`program.revoked`, each signed by the owner key's request key. A record
+without `program_requirement` was built before then and is read as
+before.
+
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,
 rebuilt from this run's `envelope_id`, `aer_hash` and `signed_at` and

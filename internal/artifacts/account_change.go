@@ -70,6 +70,19 @@ const (
 	// it had (allowed). Signed by the owner's request key and sealed in the
 	// feed; only the owner changes it.
 	AccountSettingSkipGapsAfterCleanHandoff = "setting.skip_gaps_after_clean_handoff"
+	// AccountSettingProgramCheck (decided by Robert, December 20, 2026):
+	// whether a run of the account must name a program its owner registered
+	// (program_requirement.go). Signed by the owner's request key and sealed
+	// in the feed; only the owner changes it.
+	AccountSettingProgramCheck = "setting.program_check"
+	// AccountProgramRegistered and AccountProgramRevoked (December 20, 2026):
+	// the owner added a program record to the account's own list, or revoked
+	// one. The value is the record's hash (registry.RecordHash), which covers
+	// the program, its version, its program hash, its hardware class and its
+	// routes. Signed by the owner's request key, so only the owner adds to or
+	// takes from the list.
+	AccountProgramRegistered = "program.registered"
+	AccountProgramRevoked    = "program.revoked"
 	// AccountWebhookSubscribed and AccountWebhookDeleted (round 62): the
 	// owner added or removed an address that receives a copy of the
 	// account's events. The value is WebhookValue: the SHA-256 of the
@@ -209,7 +222,10 @@ type accountChangeRule struct {
 	webhookValue                    bool
 	// hardwareValue marks a change whose value is a hardware setting.
 	hardwareValue bool
-	values        []string
+	// programRecordValue marks a change whose value is a program record's
+	// hash: 64 lowercase hex characters.
+	programRecordValue bool
+	values             []string
 }
 
 var accountChangeRules = map[string]accountChangeRule{
@@ -228,6 +244,9 @@ var accountChangeRules = map[string]accountChangeRule{
 	AccountSettingOwnerReads:                {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
 	AccountSettingHardware:                  {ownerMay: true, hardwareValue: true},
 	AccountSettingSkipGapsAfterCleanHandoff: {ownerMay: true, values: []string{SettingAllowed, SettingBlocked}},
+	AccountSettingProgramCheck:              {ownerMay: true, values: []string{ProgramCheckRequired, ProgramCheckNotRequired}},
+	AccountProgramRegistered:                {ownerMay: true, programRecordValue: true},
+	AccountProgramRevoked:                   {ownerMay: true, programRecordValue: true},
 	AccountWebhookSubscribed:                {ownerMay: true, webhookValue: true},
 	AccountWebhookDeleted:                   {ownerMay: true, webhookValue: true},
 }
@@ -236,7 +255,8 @@ var accountChangeRules = map[string]accountChangeRule{
 var AccountChangeActions = []string{AccountCreated, AccountRequestKeyCleared, AccountKeyTierSet, AccountKeySubmitterClassSet,
 	AccountKeyBillingSet, AccountOwnerKeyReplacement, AccountSettingOwnerReplace, AccountSettingVerdifaxDelete,
 	AccountRequestKeyRegistered, AccountRequestKeyRotated, AccountWebhookSubscribed, AccountWebhookDeleted,
-	AccountSettingVerdifaxStop, AccountSettingOwnerReads, AccountSettingHardware, AccountSettingSkipGapsAfterCleanHandoff}
+	AccountSettingVerdifaxStop, AccountSettingOwnerReads, AccountSettingHardware, AccountSettingSkipGapsAfterCleanHandoff,
+	AccountSettingProgramCheck, AccountProgramRegistered, AccountProgramRevoked}
 
 // IsRequestKeyAction reports a change to one key's request key: registered,
 // rotated or cleared.
@@ -300,6 +320,8 @@ func (c *AccountChange) Validate() error {
 		return errors.New("account change: a registered or rotated request key's value is its base64 Ed25519 public key")
 	case rule.hardwareValue && CheckHardwareSetting(c.Value) != nil:
 		return errors.New("account change: a hardware setting's value is " + `"required", "not_required" or "required:" with its platforms`)
+	case rule.programRecordValue && !jobHashPattern.MatchString(c.Value):
+		return errors.New("account change: a program change's value is the program record's hash, 64 lowercase hex characters")
 	case rule.webhookValue && !webhookValuePattern.MatchString(c.Value):
 		return errors.New("account change: a webhook change's value is sha256=<the address's SHA-256> kinds=<all, or the kinds joined with commas>")
 	case rule.values == nil && (c.Value == "" || len(c.Value) > 200):
