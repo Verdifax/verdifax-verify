@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -200,7 +201,8 @@ type SignalFeedEntry struct {
 	// event under a setup watch, is the run's sealed setup fingerprint.
 	Setup     string `json:"setup,omitempty"`
 	SetupHash string `json:"setup_hash,omitempty"`
-	// RulesAtSeal, on a run.sealed event (round 69, N58), is the account's
+	// RulesAtSeal, on a run.sealed event (round 69, N58) and on a refused,
+	// halted or failed run's event (round 70, N71), is the account's
 	// hardware and program rules in force when the run was sealed, stated
 	// only when they changed while the run was in flight.
 	RulesAtSeal *artifacts.RulesAtSeal `json:"rules_at_seal,omitempty"`
@@ -404,8 +406,13 @@ func decodeSignalEvents(data []byte) ([]signalCloudEvent, *artifacts.FeedHead, e
 	return page.Events, page.Head, nil
 }
 
-// strictDecode decodes an entry, refusing unknown fields.
+// strictDecode decodes an entry, refusing unknown fields, and an optional
+// field written out as null or empty (round 70, N72): Verdifax leaves such a
+// field out, so one that is there was added.
 func strictDecode(raw json.RawMessage, into any) error {
+	if emptyErr := artifacts.CheckNoEmptyOptional(raw, reflect.TypeOf(into)); emptyErr != nil {
+		return emptyErr
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	return dec.Decode(into)
@@ -472,7 +479,8 @@ type checkedEntry struct {
 	resultTarget *artifacts.SealedTarget
 	logged       int64
 	recordClock  string
-	// Round 69, N58: the rules at the seal a run.sealed record states.
+	// The rules at the seal a run-sealed record (round 69, N58) or a
+	// receipt's context (round 70, N71) states.
 	rulesAtSeal *artifacts.RulesAtSeal
 }
 
@@ -532,6 +540,7 @@ func checkSignalEntry(ce *signalCloudEvent) (checkedEntry, error) {
 		}
 		got := checkedEntry{hash: rep.ReceiptHash, at: rep.ReceiptClock, logEntry: rep.AnchorLogEntry, link: ctx.Signal, runID: doc.RunID, unlogged: unlogged,
 			setupHash: ctx.SetupHash, recordHash: rep.ReceiptHash, receiptKind: rep.ReceiptKind, resultTarget: ctx.ResponseTarget, recordClock: rep.ReceiptClock}
+		got.rulesAtSeal = ctx.RulesAtSeal
 		if doc.ReceiptAnchor != nil {
 			got.logged = doc.ReceiptAnchor.IntegratedTime
 		}
@@ -1388,15 +1397,8 @@ func printSignalFeed(c *SignalFeedCheck) {
 		if len(e.AllowedTools) > 0 {
 			by += ": tool allowlist " + strings.Join(e.AllowedTools, ", ")
 		}
-		// Round 69, N58: the rules in force when the run was sealed, when
-		// a rule changed, or the program record the run named was revoked,
-		// while the run was in flight.
-		if rules := e.RulesAtSeal; rules != nil {
-			by += fmt.Sprintf(": the rules or the program list of the account changed while this run was in flight; in force when it was sealed: hardware %s (source %s), program check %s (source %s)",
-				rules.Hardware.Value, rules.Hardware.Source, rules.ProgramCheck.Value, rules.ProgramCheck.Source)
-			if rules.ProgramRecord == artifacts.RulesProgramRecordRevoked {
-				by += "; the program record this run named had been revoked by then"
-			}
+		if e.RulesAtSeal != nil {
+			by += ": " + rulesAtSealText(e.RulesAtSeal)
 		}
 		if e.RecordDeletedBy != "" {
 			// Round 61, N25: the event reads at its own time, and names the

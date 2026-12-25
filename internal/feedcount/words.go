@@ -40,7 +40,7 @@ func FigureWords(name string) string {
 		"runs.halted.receipt":                    "runs halted with a " + qualifier,
 		"runs.halted.code":                       "runs halted with code " + qualifier,
 		"runs.halted.target_sealed":              "runs halted with a response target sealed in the receipt",
-		"runs.failed":                            "runs that failed with a server error",
+		"runs.failed":                            "runs that ended in a failure receipt",
 		"runs.failed.class":                      "runs that failed with error class " + qualifier,
 		"runs.failed.stage":                      "runs that failed at stage " + qualifier,
 		"signoffs.made":                          "sign-offs a registered approver key signed",

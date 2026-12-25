@@ -2,6 +2,27 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.52.0: a program refusal can be followed by its retry, and rules at seal on every ending
+
+- A job folder may hold a step the account's program check refused
+  beside the later run of the same step. The run is the step; `--job`
+  lists the refusal as `Blocked attempt of step`, `blocked_attempts` in
+  `--json`. The refusal must be a deny receipt whose `fired_rule_id` is
+  `program_check`, and no other step may follow it. v0.51.0 and earlier
+  fail such a folder, because the step appears twice.
+- The receipt of a refused, halted or failed run may carry
+  `rules_at_seal` in its sealed context, as a `run.sealed` event does
+  since v0.51.0: present only when the hardware requirement or program
+  check changed, or the program record the run named was revoked, while
+  the run was in flight. It is inside the receipt's hash. Its shape is
+  checked, and it is printed for a receipt and on the feed's line. An
+  earlier release fails a receipt or feed that holds it. Every receipt
+  without it hashes as before.
+- `--signals` fails a feed entry in which an optional field is written
+  out as null or as an empty value. Verdifax leaves such a field out, so
+  one that is there was added. Earlier releases passed it when the
+  field's absence and its empty value give the same hash.
+
 ### v0.51.0: requirement fields have dates, and rules that changed during a run
 
 - A hosted record can no longer lose a requirement field unseen. A

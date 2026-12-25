@@ -124,6 +124,107 @@ func CheckStrict(data []byte, t reflect.Type) error {
 	return nil
 }
 
+// CheckNoEmptyOptional refuses a document that writes out an optional field of
+// t with the value encoding/json leaves out: null, or, for a field that
+// is not a pointer, "", 0, false, or an empty list or object. No recipe covers such a value, because the writer never
+// writes one, so a copy that has one was changed (round 70, N72). The document
+// must be one JSON value of t's shape; a field t does not model is not judged
+// here.
+func CheckNoEmptyOptional(data []byte, t reflect.Type) error {
+	return checkEmptyOptional(data, t, "$")
+}
+
+func checkEmptyOptional(data []byte, t reflect.Type, path string) error {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	data = bytes.TrimSpace(data)
+	if t == nil || opaque(t) || len(data) == 0 {
+		return nil
+	}
+	switch {
+	case data[0] == '[' && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array):
+		var items []json.RawMessage
+		if err := json.Unmarshal(data, &items); err != nil {
+			return err
+		}
+		for i, item := range items {
+			if err := checkEmptyOptional(item, t.Elem(), fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	case data[0] == '{' && (t.Kind() == reflect.Struct || t.Kind() == reflect.Map):
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(data, &members); err != nil {
+			return err
+		}
+		for key, value := range members {
+			next, optional := t, false
+			if t.Kind() == reflect.Map {
+				next = t.Elem()
+			} else {
+				next, optional = fieldNamed(t, key)
+			}
+			if optional && leftOutWhenWritten(value, next) {
+				return fmt.Errorf("%s.%s is written out as %s, and Verdifax leaves a field out when it has no value, so this one was added",
+					path, key, bytes.TrimSpace(value))
+			}
+			if err := checkEmptyOptional(value, next, path+"."+key); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// fieldNamed finds the field encoding/json decodes key into, which ignores
+// case, and reports whether the writer leaves it out when empty.
+func fieldNamed(t reflect.Type, key string) (reflect.Type, bool) {
+	for _, f := range reflect.VisibleFields(t) {
+		name, options, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if !f.IsExported() || f.Tag.Get("json") == "-" || (f.Anonymous && name == "") {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		if strings.EqualFold(name, key) {
+			// omitempty never leaves out a struct held by value.
+			return f.Type, strings.Contains(","+options+",", ",omitempty,") && f.Type.Kind() != reflect.Struct
+		}
+	}
+	return nil, false
+}
+
+// leftOutWhenWritten reports whether value is one encoding/json leaves out of
+// an optional field of type t. A pointer is left out only when it is nil, so
+// a false, a 0 or an empty text behind one is a stated value.
+func leftOutWhenWritten(value []byte, t reflect.Type) bool {
+	var v any
+	if json.Unmarshal(value, &v) != nil {
+		return false
+	}
+	if v == nil {
+		return true
+	}
+	if t.Kind() == reflect.Pointer || t.Kind() == reflect.Interface {
+		return false
+	}
+	switch x := v.(type) {
+	case string:
+		return x == ""
+	case bool:
+		return !x
+	case float64:
+		return x == 0
+	case []any:
+		return len(x) == 0
+	case map[string]any:
+		return len(x) == 0
+	}
+	return false
+}
+
 var unmarshalerType = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
 
 // opaque reports whether values of t are decoded by something other

@@ -50,6 +50,9 @@ type jobRecord struct {
 	// a refused or halted run's receipt is a step that closes nothing, and
 	// a failure receipt is set apart from the job's steps.
 	Receipt string
+	// ProgramRefusal is the reason code of a run its program check refused
+	// (round 70, N69), empty for any other step: its step may be sent again.
+	ProgramRefusal string
 	// Tombstone, for a file that is a deleted step's tombstone (round 61),
 	// is the sealed deletion that stands for the step's record.
 	Tombstone *artifacts.RunDeletion
@@ -92,6 +95,9 @@ type JobReport struct {
 	// Deleted lists the job's steps whose records were deleted, each shown
 	// by its tombstone (round 61). A job with one is never COMPLETE.
 	Deleted []DeletedStep `json:"deleted_steps,omitempty"`
+	// Blocked lists the refusals of the program check whose step was sent
+	// again (round 70, N69). Each is verified, and none closes the job.
+	Blocked []BlockedAttempt `json:"blocked_attempts,omitempty"`
 	// SignOffNotShown lists the steps that pass every check, each with its
 	// complete record anchored, whose rule requires a person's sign-off
 	// when none was shown. With no problem in the job, the verdict is then
@@ -203,6 +209,9 @@ func recordFromReceipt(file string, data []byte, opts jobOptions) jobRecord {
 	}
 	if doc.ReceiptContext != nil {
 		rec.Job = doc.ReceiptContext.Job
+	}
+	if artifacts.IsProgramRefusal(doc.DenyReceipt, doc.ReceiptContext) {
+		rec.ProgramRefusal = doc.DenyReceipt.DecisionReasonCode
 	}
 	rec.Signer = report.RequestSignature.PublicKey
 	if receiptExitShouldFail(report, opts.allowUnanchored) {
@@ -459,8 +468,41 @@ func checkJobMap(records []jobRecord) JobReport {
 			}
 		}
 	}
-	idx := indexJob(records, report.JobID, external, add)
+	steps, aside := setAsideBlocked(records, report.JobID)
+	idx := indexJob(steps, report.JobID, external, add)
 	signers := map[string]bool{}
+	attempts := map[string]bool{}
+	for _, r := range aside {
+		attempts[r.Hash] = true
+	}
+	for _, r := range aside {
+		_, stepID, previous := placeOf(r)
+		for _, hash := range previous {
+			_, found := idx.byHash[hash]
+			_, deleted := idx.deleted[hash]
+			if !found && !deleted && !attempts[hash] {
+				add("blocked attempt of step %q follows a record that is not here (%s): a step is missing or was swapped", stepID, truncate(hash, 16))
+			}
+		}
+		if r.Tombstone != nil {
+			if r.Tombstone.JobLinks != nil {
+				for _, hash := range r.Tombstone.JobLinks.ExternalPrevious {
+					report.External = append(report.External, ExternalLink{Step: stepID, Record: hash, Supplied: supplied[hash]})
+				}
+			}
+			continue
+		}
+		if validErr := r.Job.Validate(); validErr != nil {
+			add("%s: %v", r.File, validErr)
+		}
+		if r.Signer != "" {
+			signers[r.Signer] = true
+		}
+		for _, hash := range r.Job.ExternalPrevious {
+			report.External = append(report.External, ExternalLink{Step: stepID, Record: hash, Supplied: supplied[hash]})
+		}
+		report.Blocked = append(report.Blocked, BlockedAttempt{Step: stepID, File: r.File, RecordHash: r.Hash, ReasonCode: r.ProgramRefusal})
+	}
 	for _, r := range idx.byHash {
 		if r.Signer != "" {
 			signers[r.Signer] = true
@@ -469,7 +511,7 @@ func checkJobMap(records []jobRecord) JobReport {
 			idx.followed[hash] = true
 			_, found := idx.byHash[hash]
 			_, deleted := idx.deleted[hash]
-			if !found && !deleted {
+			if !found && !deleted && !attempts[hash] {
 				add("step %q follows a record that is not here (%s): a step is missing or was swapped", r.Job.StepID, truncate(hash, 16))
 			}
 		}
@@ -491,7 +533,7 @@ func checkJobMap(records []jobRecord) JobReport {
 			idx.followed[hash] = true
 			_, found := idx.byHash[hash]
 			_, deleted := idx.deleted[hash]
-			if !found && !deleted {
+			if !found && !deleted && !attempts[hash] {
 				add("deleted step %q follows a record that is not here (%s), by the sealed links of its tombstone: a step is missing or was swapped", d.StepID, truncate(hash, 16))
 			}
 		}
@@ -499,6 +541,7 @@ func checkJobMap(records []jobRecord) JobReport {
 			report.External = append(report.External, ExternalLink{Step: d.StepID, Record: hash, Supplied: supplied[hash]})
 		}
 	}
+	followThroughBlocked(aside, idx.followed)
 	sort.Strings(unlinked)
 	if len(idx.final) > 1 {
 		add("more than one step closes this job: %s", strings.Join(idx.final, ", "))
@@ -525,12 +568,28 @@ func checkJobMap(records []jobRecord) JobReport {
 			}
 		}
 	}
+	deletedSteps := make([]jobRecord, 0, len(idx.deleted))
 	for _, r := range idx.deleted {
+		deletedSteps = append(deletedSteps, r)
+	}
+	for _, r := range aside {
+		if r.Tombstone != nil {
+			deletedSteps = append(deletedSteps, r)
+		}
+	}
+	for _, r := range deletedSteps {
 		d := r.Tombstone
 		report.Deleted = append(report.Deleted, DeletedStep{Step: d.StepID, RunID: d.RunID, RecordHash: d.RecordHash, DeletedBy: d.DecidedBy,
 			TombstoneSequence: d.Signal.Sequence, Account: d.Signal.Account, File: r.File, LinksSealed: d.JobLinks != nil})
 	}
-	sort.Slice(report.Deleted, func(i, j int) bool { return report.Deleted[i].Step < report.Deleted[j].Step })
+	sort.Slice(report.Deleted, func(i, j int) bool {
+		a, b := report.Deleted[i], report.Deleted[j]
+		return a.Step < b.Step || (a.Step == b.Step && a.TombstoneSequence < b.TombstoneSequence)
+	})
+	sort.Slice(report.Blocked, func(i, j int) bool {
+		a, b := report.Blocked[i], report.Blocked[j]
+		return a.Step < b.Step || (a.Step == b.Step && a.File < b.File)
+	})
 	for signer := range signers {
 		report.Signers = append(report.Signers, signer)
 	}
@@ -579,6 +638,9 @@ func printJobReport(r JobReport) {
 	}
 	for _, signer := range r.Signers {
 		fmt.Println("  Signed by:", signer)
+	}
+	for _, b := range r.Blocked {
+		fmt.Printf("  Blocked attempt of step %q: %s, refused by the program check (%s); the step was sent again\n", b.Step, b.File, b.ReasonCode)
 	}
 	var deleted []string
 	for _, d := range r.Deleted {

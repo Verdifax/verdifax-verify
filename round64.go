@@ -68,6 +68,10 @@ type DeclaredReport struct {
 	// SetupHash is a receipt's sealed setup fingerprint, present only under
 	// a setup watch that counts refused runs.
 	SetupHash string `json:"setup_hash,omitempty"`
+	// RulesAtSeal is the account's rules in force when a refused, halted or
+	// failed run's receipt was sealed (round 70, N71), present only when
+	// they changed while the run was in flight.
+	RulesAtSeal *artifacts.RulesAtSeal `json:"rules_at_seal,omitempty"`
 }
 
 // checkDataUseForm is the server's checkDataUse: purpose and basis are
@@ -155,10 +159,10 @@ func declaredOfBundle(b *artifacts.AuditBundle) *DeclaredReport {
 
 // declaredOfReceipt reads what a receipt's context seals as declared.
 func declaredOfReceipt(c *artifacts.ReceiptContext) *DeclaredReport {
-	if c == nil || (c.DataUse == nil && c.SetupHash == "") {
+	if c == nil || (c.DataUse == nil && c.SetupHash == "" && c.RulesAtSeal == nil) {
 		return nil
 	}
-	d := &DeclaredReport{DataUse: c.DataUse, SetupHash: c.SetupHash}
+	d := &DeclaredReport{DataUse: c.DataUse, SetupHash: c.SetupHash, RulesAtSeal: c.RulesAtSeal}
 	if d.DataUse != nil {
 		d.DataUseStatement = dataUseStatement(d.DataUse)
 	}
@@ -245,6 +249,11 @@ func round64ReceiptProblem(c *artifacts.ReceiptContext) error {
 	if c.SetupHash != "" && !setupHashForm.MatchString(c.SetupHash) {
 		return errors.New("the receipt's setup_hash is not 64 lowercase hex characters")
 	}
+	if c.RulesAtSeal != nil {
+		if rulesErr := c.RulesAtSeal.Validate(); rulesErr != nil {
+			return fmt.Errorf("the rules in force when the receipt was sealed: %w", rulesErr)
+		}
+	}
 	for _, b := range []struct {
 		where   string
 		binding *artifacts.PolicyBinding
@@ -273,6 +282,21 @@ func printDeclared(d *DeclaredReport) {
 	if d.SetupHash != "" {
 		fmt.Printf("  %-18s%s, the setup fingerprint of the run under the setup watch of its policy\n", "Setup:", truncate(d.SetupHash, 16))
 	}
+	if d.RulesAtSeal != nil {
+		fmt.Printf("  %-18s%s\n", "Rules at seal:", rulesAtSealText(d.RulesAtSeal))
+	}
+}
+
+// rulesAtSealText says which rules were in force when a run was sealed, when
+// a rule changed, or the program record the run named was revoked, while the
+// run was in flight (round 69, N58; round 70, N71).
+func rulesAtSealText(rules *artifacts.RulesAtSeal) string {
+	text := fmt.Sprintf("the rules or the program list of the account changed while this run was in flight; in force when it was sealed: hardware %s (source %s), program check %s (source %s)",
+		rules.Hardware.Value, rules.Hardware.Source, rules.ProgramCheck.Value, rules.ProgramCheck.Source)
+	if rules.ProgramRecord == artifacts.RulesProgramRecordRevoked {
+		text += "; the program record this run named had been revoked by then"
+	}
+	return text
 }
 
 // matcherText reads a policy matcher in plain words.

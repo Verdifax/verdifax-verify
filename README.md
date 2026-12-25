@@ -402,6 +402,18 @@ value and source is a known one, and shows the rules on the event's line
 and in `--json`. It does not work the rules out again from the setting
 changes earlier in the feed.
 
+Since v0.52.0 the receipt of a refused, halted or failed run may carry
+`rules_at_seal` too, in its sealed context and so inside the receipt's
+hash. The verifier checks its shape, prints it as `Rules at seal`, and shows
+it on the feed event's line. An earlier release fails a receipt, or a feed
+with an event, that holds it.
+
+Since v0.52.0 `--signals` also fails an entry in which an optional field is
+written out as null or as an empty value. Verdifax leaves a field out when it
+has no value, so one that is there was added, although adding it does not
+change the entry's hash. Where an empty value has a meaning of its own, only
+null is refused. The error names the field.
+
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,
 rebuilt from this run's `envelope_id`, `aer_hash` and `signed_at` and
@@ -1349,6 +1361,17 @@ OPEN until a later final step is completed. A failure receipt (a run that
 failed with a server error) is set apart from the job's steps: the server
 gives the step back so it can be sent again under the same step id, and the
 step counts once, by the record of its later run.
+
+Since v0.52.0 the same holds for a step the account's program check
+refused. Its deny receipt (`fired_rule_id` `program_check`) is a step of the
+job, as any refusal is. When the same step was sent again, the later run is
+the step, and the refusal is listed beside it as `Blocked attempt of step`
+(`blocked_attempts` in JSON). No other step may follow a refusal that was
+sent again, and no other refusal may share a step id with a run. v0.51.0 and
+earlier fail a folder that holds both the refusal and the later run, because
+the step appears twice. A tombstone does not say which check refused a
+deleted run, so any deleted refused or halted run may share its step id with
+a later run; that job has a deleted step, so it is never COMPLETE.
 
 Since v0.34.0 a step whose record was deleted is given as its tombstone: the
 run-deletion record (`verdifax.run-deletion.v1`, or `.v2` from v0.46.0 on) from the account

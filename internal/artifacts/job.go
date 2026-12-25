@@ -152,6 +152,12 @@ type ReceiptContext struct {
 	// .refusals, a halted run's response_targets.stops. It joins the hash
 	// under its own label, only when present.
 	ResponseTarget *SealedTarget `json:"response_target,omitempty"`
+	// RulesAtSeal is the account's hardware requirement and program check in
+	// force when the receipt was sealed (round 70, N71), present only when
+	// they changed, or the program record the run named was revoked, while
+	// the run was in flight, as on a completed run's run-sealed record. It
+	// joins the hash under its own labels, only when present.
+	RulesAtSeal *RulesAtSeal `json:"rules_at_seal,omitempty"`
 }
 
 // Hash digests the context for the receipt leaf.
@@ -185,6 +191,9 @@ func (c ReceiptContext) Hash() string {
 	}
 	if c.ResponseTarget != nil {
 		parts = append(parts, c.ResponseTarget.fields("response_target")...)
+	}
+	if c.RulesAtSeal != nil {
+		parts = append(parts, c.RulesAtSeal.fields()...)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(sum[:])
