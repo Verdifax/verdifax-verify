@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.50.0"
+const Version = "0.51.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -1230,7 +1230,48 @@ func decodeBundle(data []byte) (*artifacts.AuditBundle, error) {
 	return b, nil
 }
 
+// hardwareRequirementSince and programRequirementSince are the cutovers of
+// the two requirements an execution record discloses (round 69, N59), in
+// Unix seconds: from each on, the Verdifax API seals that requirement into
+// the execution record of every run. A record its log-signing key (key 3)
+// logged at or after a cutover, by the public-log time of the run's entry,
+// that carries no such field fails: read as "built before the field
+// existed", as an earlier record is, it would let a record sealed without
+// the requirement it ran under pass for an older one. A record another key
+// logged, or one on no public log, came from another deployment and is not
+// held to them. 0 means no cutover, which turns the check off. Each is ten
+// minutes or more after the deploy of the release that first sealed its
+// field finished (2026-12-17T22:11:19Z and 2026-12-21T01:18:58Z), which
+// covers the 600 seconds an earlier server had to log a record it sealed,
+// and each is checked against every record production stores.
+const (
+	hardwareRequirementSince int64 = 1797546600 // 2026-12-17T22:30:00Z
+	programRequirementSince  int64 = 1797816600 // 2026-12-21T01:30:00Z
+)
+
+// recordOptions are the cutovers a record is held to and the log-signing key
+// whose entries they apply to. verify gives the ones this build pins; a test
+// gives its own.
+type recordOptions struct {
+	// hardwareRequirementSince and programRequirementSince are the
+	// cutovers after which a record the hosted key logged must carry each
+	// requirement (Unix seconds, 0 for none).
+	hardwareRequirementSince int64
+	programRequirementSince  int64
+	// hostedLogKey is the fingerprint of the log-signing key of the
+	// Verdifax API, whose records the cutovers apply to.
+	hostedLogKey string
+}
+
+// verify checks one record as the Verdifax API or another deployment sealed
+// it, under the cutovers this build pins.
 func verify(b *artifacts.AuditBundle) *Report {
+	return verifyWith(b, recordOptions{hardwareRequirementSince: hardwareRequirementSince,
+		programRequirementSince: programRequirementSince, hostedLogKey: verdifaxLogSigningKey3Fingerprint})
+}
+
+// verifyWith checks one record under opts.
+func verifyWith(b *artifacts.AuditBundle, opts recordOptions) *Report {
 	r := &Report{
 		Tool:         "verdifax-verify",
 		ToolVersion:  toolVersion(),
@@ -1337,6 +1378,9 @@ func verify(b *artifacts.AuditBundle) *Report {
 	if b.ExecutionRecord != nil {
 		r.Categories = append(r.Categories, verifyExecutionRecord(b)...)
 	}
+	// Round 69, N59: a record the hosted service logged at or after a
+	// requirement's cutover must carry that requirement.
+	r.Categories = append(r.Categories, requirementCutoverChecks(b, opts)...)
 
 	// SEV-SNP hardware attestation, INDEPENDENT re-verification.
 	// When the bundle claims a real "sev_snp" quote, this tool never
@@ -1766,6 +1810,47 @@ func verifyExecutionRecord(b *artifacts.AuditBundle) []HashCheck {
 			got = "error: " + err.Error()
 		}
 		checks = append(checks, mk("execution_record_program_requirement", stated, got, false))
+	}
+	return checks
+}
+
+// requirementCutoverProblem reports a record that carries no field
+// (hardware_requirement or program_requirement) though the Verdifax API
+// logged it at or after the field's cutover since (Unix seconds, 0 for
+// none). hosted says the log-signing key of the Verdifax API signed the
+// run's public-log entry, and loggedAt is that entry's time on the log; a
+// record of another deployment is not held to the cutover.
+func requirementCutoverProblem(label, field string, present bool, since int64, hosted bool, loggedAt int64) string {
+	if since == 0 || present || !hosted || loggedAt < since {
+		return ""
+	}
+	return fmt.Sprintf("%s: this record was logged by the Verdifax API at %s, at or after %s, since when the Verdifax API seals %s "+
+		"into the execution record of every run, and it carries none: it was rewritten, or it was sealed without the requirement it ran under",
+		label, utc(loggedAt), utc(since), field)
+}
+
+// requirementCutoverChecks returns a failed row for each requirement a
+// record lacks after its cutover (round 69, N59), under the name of that
+// requirement's own check, and nothing otherwise. With both cutovers at 0 it
+// reads nothing and returns nothing.
+func requirementCutoverChecks(b *artifacts.AuditBundle, opts recordOptions) []HashCheck {
+	if opts.hardwareRequirementSince == 0 && opts.programRequirementSince == 0 {
+		return nil
+	}
+	hosted := false
+	if b.RekorAnchor.Backend == "rekor" {
+		signer, signerErr := entrySignerOf(b.RekorAnchor.EntryBody)
+		hosted = signerErr == nil && signer == opts.hostedLogKey
+	}
+	rec := b.ExecutionRecord
+	var checks []HashCheck
+	if problem := requirementCutoverProblem("hardware requirement", "hardware_requirement", rec != nil && rec.HardwareRequirement != nil,
+		opts.hardwareRequirementSince, hosted, b.RekorAnchor.IntegratedTime); problem != "" {
+		checks = append(checks, mk("execution_record_hardware_requirement", "absent", "error: "+problem, false))
+	}
+	if problem := requirementCutoverProblem("program requirement", "program_requirement", rec != nil && rec.ProgramRequirement != nil,
+		opts.programRequirementSince, hosted, b.RekorAnchor.IntegratedTime); problem != "" {
+		checks = append(checks, mk("execution_record_program_requirement", "absent", "error: "+problem, false))
 	}
 	return checks
 }

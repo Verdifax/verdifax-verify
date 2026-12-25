@@ -47,7 +47,12 @@ type RunSealed struct {
 	// signoff.within sets seal_in_result, so the feed alone shows the
 	// target in force for this result; every record sealed without one
 	// hashes as it did.
-	SignOffTarget *SealedTarget  `json:"signoff_target,omitempty"`
+	SignOffTarget *SealedTarget `json:"signoff_target,omitempty"`
+	// RulesAtSeal states the account's hardware requirement and program
+	// check in force at the seal (round 69, N58), present only when they
+	// changed, or the program record the run named was revoked, while the
+	// run was in flight; every record sealed without it hashes as it did.
+	RulesAtSeal   *RulesAtSeal   `json:"rules_at_seal,omitempty"`
 	RunSealedHash string         `json:"run_sealed_hash"`
 	Anchor        *ReceiptAnchor `json:"anchor,omitempty"`
 }
@@ -66,6 +71,9 @@ func (r *RunSealed) ComputeHash() string {
 	}
 	if r.SignOffTarget != nil {
 		fields = append(fields, r.SignOffTarget.fields("signoff_target")...)
+	}
+	if r.RulesAtSeal != nil {
+		fields = append(fields, r.RulesAtSeal.fields()...)
 	}
 	return lengthPrefixedHash(fields)
 }
@@ -92,6 +100,8 @@ func (r *RunSealed) Validate() error {
 		return errors.New("run sealed: a sign-off target is sealed only on a result that requires a sign-off")
 	case r.SignOffTarget != nil && r.SignOffTarget.Validate() != nil:
 		return r.SignOffTarget.Validate()
+	case r.RulesAtSeal != nil && r.RulesAtSeal.Validate() != nil:
+		return r.RulesAtSeal.Validate()
 	case !jobHashPattern.MatchString(r.RunSealedHash):
 		return errors.New("run sealed: run_sealed_hash must be 64 lowercase hex characters")
 	}

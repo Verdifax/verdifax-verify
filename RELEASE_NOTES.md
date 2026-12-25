@@ -2,6 +2,29 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.51.0: requirement fields have dates, and rules that changed during a run
+
+- A hosted record can no longer lose a requirement field unseen. A
+  record that the hosted service's log-signing key (key 3) logged at or
+  after December 17, 2026 at 22:30 UTC must carry
+  `hardware_requirement`, and one logged at or after December 21, 2026
+  at 01:30 UTC must carry `program_requirement`. Without it, the check
+  `execution_record_hardware_requirement` or
+  `execution_record_program_requirement` fails the record and names
+  both times. The time is the public-log time of the run's entry.
+- Records logged before those dates, records logged by another key and
+  records on no public log are read as before.
+- A `run.sealed` event in the account feed may carry `rules_at_seal`:
+  the hardware requirement and the program check in force when the run
+  was sealed, present only when one of them changed, or the program
+  record the run named was revoked, while the run was in flight. It is
+  inside the event's hash. `--signals` checks its shape, shows it on
+  the event's line and in `--json`, and fails a feed in which it was
+  added, removed or changed after sealing. Every event without it
+  hashes as before.
+- An earlier release fails a feed that holds an event with
+  `rules_at_seal`, since it does not know the field.
+
 ### v0.50.0: the program check a run ran under
 
 - A record whose execution record carries `program_requirement`

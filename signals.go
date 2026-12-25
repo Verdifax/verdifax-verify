@@ -200,6 +200,10 @@ type SignalFeedEntry struct {
 	// event under a setup watch, is the run's sealed setup fingerprint.
 	Setup     string `json:"setup,omitempty"`
 	SetupHash string `json:"setup_hash,omitempty"`
+	// RulesAtSeal, on a run.sealed event (round 69, N58), is the account's
+	// hardware and program rules in force when the run was sealed, stated
+	// only when they changed while the run was in flight.
+	RulesAtSeal *artifacts.RulesAtSeal `json:"rules_at_seal,omitempty"`
 	// ReviewDue, on a review.due event (round 64), says which declared date
 	// passed while which activation was in force.
 	ReviewDue string `json:"review_due,omitempty"`
@@ -468,6 +472,8 @@ type checkedEntry struct {
 	resultTarget *artifacts.SealedTarget
 	logged       int64
 	recordClock  string
+	// Round 69, N58: the rules at the seal a run.sealed record states.
+	rulesAtSeal *artifacts.RulesAtSeal
 }
 
 // unloggedOr passes a check that failed only for want of a public-log entry,
@@ -642,6 +648,7 @@ func checkSignalEntry(ce *signalCloudEvent) (checkedEntry, error) {
 		link := rs.Signal
 		got := checkedEntry{hash: rs.RunSealedHash, at: rs.SealedAt, logEntry: logEntryOf(rs.Anchor), link: &link, runID: rs.RunID, unlogged: unlogged,
 			setupHash: rs.SetupHash, recordHash: rs.RecordHash, resultTarget: rs.SignOffTarget, recordClock: rs.SealedAt}
+		got.rulesAtSeal = rs.RulesAtSeal
 		if rs.Anchor != nil {
 			got.logged = rs.Anchor.IntegratedTime
 		}
@@ -967,6 +974,7 @@ func checkSignalFeedPinned(data []byte, after *signalPoint, ownerKeys []string, 
 			entry.Setup, entry.SetupHash = setupStatement(got.setupChange), ""
 		}
 		entry.Stop, entry.SignOffRefused, entry.TargetPassed, entry.AllowedTools = stopEntryText(&got), refusalEntryText(got.refusal), targetEntryText(got.targetPassed), got.allowedTools
+		entry.RulesAtSeal = got.rulesAtSeal
 		if r := got.reviewDue; r != nil {
 			entry.ReviewDue = fmt.Sprintf("the date the policy declared (%s from change %d of %s, due %s) passed while that change was in force; this says nothing about whether anyone reviewed the policy",
 				reviewDeclarationText(r.ReviewBy, r.IntervalDays), r.ActivationSequence, r.ChainID, r.DueAt)
@@ -1379,6 +1387,16 @@ func printSignalFeed(c *SignalFeedCheck) {
 		}
 		if len(e.AllowedTools) > 0 {
 			by += ": tool allowlist " + strings.Join(e.AllowedTools, ", ")
+		}
+		// Round 69, N58: the rules in force when the run was sealed, when
+		// a rule changed, or the program record the run named was revoked,
+		// while the run was in flight.
+		if rules := e.RulesAtSeal; rules != nil {
+			by += fmt.Sprintf(": the rules or the program list of the account changed while this run was in flight; in force when it was sealed: hardware %s (source %s), program check %s (source %s)",
+				rules.Hardware.Value, rules.Hardware.Source, rules.ProgramCheck.Value, rules.ProgramCheck.Source)
+			if rules.ProgramRecord == artifacts.RulesProgramRecordRevoked {
+				by += "; the program record this run named had been revoked by then"
+			}
 		}
 		if e.RecordDeletedBy != "" {
 			// Round 61, N25: the event reads at its own time, and names the

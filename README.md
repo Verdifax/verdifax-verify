@@ -375,6 +375,33 @@ knows `setting.program_check`, `program.registered` and
 without `program_requirement` was built before then and is read as
 before.
 
+**Also checks, since v0.51.0:** a record without `hardware_requirement`
+or `program_requirement` reads as built before that field existed. For
+the hosted service's records that reading ends on a date for each field:
+December 17, 2026 at 22:30 UTC for `hardware_requirement` and December
+21, 2026 at 01:30 UTC for `program_requirement`. A record that the hosted
+service's log-signing key (key 3) logged at or after a field's date, by
+the public-log time of the run's entry, must carry that field; when it
+does not, that field's check (`execution_record_hardware_requirement` or
+`execution_record_program_requirement`) fails the record and names both
+times. A record logged before a field's date, a record logged by another
+key and a record on no public log are read as before.
+
+Since v0.51.0 the verifier also reads `rules_at_seal`. A run reads its
+account's hardware requirement and program check when it starts. When one
+of them changes while the run is in flight, or the program record the run
+named is revoked, the run is sealed under the rules it started with, and
+its `run.sealed` event then carries `rules_at_seal`, the rules in force
+when it was sealed: `hardware` and `program_check`, each with a `value`
+and a `source`, and `program_record` with the value `revoked` when the
+program record the run named no longer authorized it by then. An event
+sealed with no such change carries no `rules_at_seal`. The field is inside
+the run-sealed record's hash, so `--signals` fails a feed in which it was
+added, removed or changed after sealing. `--signals` also checks that each
+value and source is a known one, and shows the rules on the event's line
+and in `--json`. It does not work the rules out again from the setting
+changes earlier in the feed.
+
 **Also checks, since v0.7.0, with the honest wording tightened in
 v0.7.1:** the Ed25519 actor signature in the bundle's `nrep` section,
 rebuilt from this run's `envelope_id`, `aer_hash` and `signed_at` and
