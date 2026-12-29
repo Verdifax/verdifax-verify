@@ -340,14 +340,15 @@ under: its `value` (`required`, `not_required`, or `required:` followed
 by the hardware platforms it accepts, such as `required:aws-sev-snp`)
 and its `source` (`account` when the account's owner chose it,
 `default` when the owner had not, `server` when the server required
-hardware for every run). The check
+hardware for every run except a determinism check). The check
 `execution_record_hardware_requirement` fails the record when a
 required run carries no hardware report, or carries one from a
 platform the requirement does not accept; the report itself is checked
 against AMD's pinned root as before. The requirement is inside the
 anchored record digest (form `verdifax.execution_record.section.v3`),
 so removing or changing it after anchoring fails the complete-record
-anchor. A record without `hardware_requirement` was built before then
+anchor. A record without `hardware_requirement` was built before then,
+or is a determinism check's record, which states no hardware requirement,
 and is read as before.
 
 **Also knows, since v0.49.0:** the owner's account setting
@@ -403,8 +404,8 @@ and in `--json`. It does not work the rules out again from the setting
 changes earlier in the feed.
 
 Since v0.52.0 the receipt of a refused, halted or failed run may carry
-`rules_at_seal` too, in its sealed context and so inside the receipt's
-hash. The verifier checks its shape, prints it as `Rules at seal`, and shows
+`rules_at_seal` too, in its sealed context, whose hash the receipt's
+public-log entry binds beside the receipt's own hash. The verifier checks its shape, prints it as `Rules at seal`, and shows
 it on the feed event's line. An earlier release fails a receipt, or a feed
 with an event, that holds it.
 

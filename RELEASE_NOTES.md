@@ -14,7 +14,8 @@ Newest first. The [README](./README.md) describes the current release.
   `rules_at_seal` in its sealed context, as a `run.sealed` event does
   since v0.51.0: present only when the hardware requirement or program
   check changed, or the program record the run named was revoked, while
-  the run was in flight. It is inside the receipt's hash. Its shape is
+  the run was in flight. It is inside the hash of that context, which
+  the receipt's public-log entry binds beside the receipt's hash. Its shape is
   checked, and it is printed for a receipt and on the feed's line. An
   earlier release fails a receipt or feed that holds it. Every receipt
   without it hashes as before.
