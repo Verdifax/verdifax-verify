@@ -670,9 +670,9 @@ reported as self-consistent only and fails by default, but passes with
 you. A stripped receipt can no longer carry its real date. The document's `ok` field is the API's response
 flag; since v0.17.11 a document with `ok` false is refused as not one
 the API serves (it serves every receipt document with `ok` true), and
-the flag is not reported. Receipts issued with
-`anchor_required` need v0.14.0 or a later release, since earlier releases do not
-model that field. Since v0.17.11 the flags that apply only to audit
+the flag is not reported. Releases before v0.14.0 do not model
+`anchor_required` and report a receipt issued with it as failed; use the latest
+release. Since v0.17.11 the flags that apply only to audit
 bundles (today `--strict`, `--allow-partial`, `--strict-signoff`,
 `--strict-hardware`, `--show-evidence-summary`) are refused on a receipt document with exit
 2, as `--self-hosted-receipt` is on a bundle, instead of being ignored,
@@ -1434,7 +1434,7 @@ outcome.
 
 ## Supported versions
 
-Use v0.17.2 or later; only the latest release receives fixes. Every
+Use the latest release; only it receives fixes. Every
 release before v0.17.2 is retracted in `go.mod`: `go get`, `go install`
 and `go list -m -u` warn when one is requested, `@latest` and
 `go list -m -versions` never resolve to one, and pkg.go.dev marks them
