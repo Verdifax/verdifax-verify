@@ -37,6 +37,14 @@ type JobLink struct {
 	PreviousRecordHashes []string `json:"previous_record_hashes,omitempty"`
 	ExternalPrevious     []string `json:"external_previous,omitempty"`
 	Final                bool     `json:"final,omitempty"`
+	// BlockedAttemptHash (round 71, N77) is the receipt hash of the program
+	// refusal this step was sent again after. The server states it when it
+	// admits the step; a request never carries it. It is no part of fields(),
+	// which a request signature signs, and joins a record's and a receipt
+	// context's hash under its own label, only when present, so every other
+	// record hashes as before. A job folder that lacks the refusal a record
+	// names is incomplete, so a refusal cannot be left out of its job.
+	BlockedAttemptHash string `json:"blocked_attempt_hash,omitempty"`
 }
 
 func validateHashList(name string, hashes []string, limit int) error {
@@ -69,6 +77,9 @@ func (j *JobLink) Validate() error {
 	if err := validateHashList("previous_record_hashes", j.PreviousRecordHashes, MaxJobPrevious); err != nil {
 		return err
 	}
+	if j.BlockedAttemptHash != "" && !jobHashPattern.MatchString(j.BlockedAttemptHash) {
+		return errors.New("job: blocked_attempt_hash is not a 64 character lowercase hex hash")
+	}
 	return validateHashList("external_previous", j.ExternalPrevious, MaxJobExternal)
 }
 
@@ -91,6 +102,21 @@ func (j *JobLink) fields() []string {
 	}
 	return []string{JobFormat, j.JobID, j.StepID, strings.Join(j.PreviousRecordHashes, ","),
 		strings.Join(j.ExternalPrevious, ","), final}
+}
+
+// blockedAttemptLabel marks the refusal a step was sent again after wherever
+// a job block is hashed.
+const blockedAttemptLabel = "blocked_attempt"
+
+// SealedFields are the job block's values as a record or a receipt context
+// hashes them: the fixed form a request signature signs, then the refusal the
+// step was sent again after, under its label, only when the server stated one.
+func (j *JobLink) SealedFields() []string {
+	out := j.fields()
+	if j != nil && j.BlockedAttemptHash != "" {
+		out = append(out, blockedAttemptLabel, j.BlockedAttemptHash)
+	}
+	return out
 }
 
 // SealedRequestFields are the request values a signature names directly, so
@@ -169,7 +195,7 @@ func (c ReceiptContext) Hash() string {
 		parts = append(parts, s.fields()...)
 	}
 	if c.Job != nil {
-		parts = append(parts, c.Job.fields()...)
+		parts = append(parts, c.Job.SealedFields()...)
 	}
 	if c.Policy != nil {
 		parts = append(parts, c.Policy.fields()...)

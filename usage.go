@@ -29,6 +29,10 @@ FLAGS
                           rule requires a person's sign-off reads ANCHORED,
                           SIGN-OFF NOT SHOWN, as a record alone does, unless
                           -signoff-history shows the sign-offs on it.
+                          A refusal of the account's program check whose
+                          step was sent again is listed as a blocked
+                          attempt, and a folder that lacks a refusal one
+                          of its records names fails.
                           A job map covers what was sent; it cannot show
                           a step that was never sent
   -policy FILE            check a policy document against the policy

@@ -67,7 +67,7 @@ import (
 // version because the verifier ships separately and a single verifier
 // version may verify bundles produced by multiple orchestrator versions
 // (within a single bundle schema major version).
-const Version = "0.52.0"
+const Version = "0.53.0"
 
 // buildFlavor is empty in every release build. The stand-in test build
 // (go build -tags standinlog, standinlog.go) sets it, so every version line
@@ -164,6 +164,11 @@ type Report struct {
 	// AccountID is the account whose key requested the run (v0.21.0): a
 	// label Verdifax assigned, not a verified company identity.
 	AccountID string `json:"account_id,omitempty"`
+	// BlockedAttemptHash (v0.53.0) is the receipt hash of the program
+	// refusal this record's job step was sent again after, as the server
+	// sealed it in the record's job block. --job fails the job's folder
+	// when that refusal is not in it.
+	BlockedAttemptHash string `json:"blocked_attempt_hash,omitempty"`
 	// AccountPolicyGate is the account policy's sealed decision and, with
 	// --account-policy, the document check.
 	AccountPolicyGate *PolicyGateCheck `json:"account_policy_gate,omitempty"`
@@ -309,7 +314,7 @@ func defineFlags(fs *flag.FlagSet) options {
 		copyToken:         fs.String("copy-token", "", "with --copy-statement, the token of the public link the record was fetched from (the part after /public/runs/)"),
 		strictHardware:    fs.Bool("strict-hardware", false, "fail a hardware-attested record whose AMD SEV-SNP report has debug on (the host could read the machine's memory) or whose launch measurement is not guest firmware Verdifax pins; without this flag both are stated on the record's hardware line and do not fail it"),
 		strictSignOff:     fs.Bool("strict-signoff", false, "fail (exit 1) a record whose rule requires a person's sign-off when no sign-offs are given; without this flag such a record, if every other check passes, reads ANCHORED, SIGN-OFF NOT SHOWN and exits 4"),
-		jobFolder:         fs.String("job", "", "a folder of one job's records: check each record, then the map of links between them; a step whose record was deleted is given as its tombstone (the run.deleted event's entry), which stands for the record hash it seals and whose sealed job links are checked as a present step's, and the job then reads complete except the deleted steps"),
+		jobFolder:         fs.String("job", "", "a folder of one job's records: check each record, then the map of links between them; a step whose record was deleted is given as its tombstone (the run.deleted event's entry), which stands for the record hash it seals and whose sealed job links are checked as a present step's, and the job then reads complete except the deleted steps; a refusal of the account's program check whose step was sent again is listed as a blocked attempt, and a folder that lacks a refusal one of its records names fails"),
 		tamperTest:        fs.Bool("tamper-test", false, "change every value one at a time, delete every key holding a value, remove and append list items and add unknown keys, and report any change the verifier accepts and which checks caught the rest; exit 0 only if every change fails; takes only --recompute-hashes and --json"),
 		recomputeHashes:   fs.Bool("recompute-hashes", false, "with --tamper-test, play a forger who rewrites the whole record: after each change, recompute every hash the record itself determines, and count a change as stopped only when a check no rewrite can satisfy catches it (the public-log entries, their signer and timestamps, the actor signature or AMD's report signature)"),
 		showEvidence:      fs.Bool("show-evidence-summary", false, "run every check, then print a one-glance maturity summary (real vs scaffold counts, Rekor anchor status, PoTE preimage version, strict-mode gate disposition) in place of the full report, with the exit code the full report would give; combine with --json for machine-readable form"),
@@ -1422,6 +1427,9 @@ func verifyWith(b *artifacts.AuditBundle, opts recordOptions) *Report {
 	r.RecordValues = recordValuesOf(b)
 	r.PolicyGate = checkBuiltIn(policyGateOf(b))
 	r.AccountID = b.Nrep.AccountID
+	if b.Nrep.Job != nil {
+		r.BlockedAttemptHash = b.Nrep.Job.BlockedAttemptHash
+	}
 	r.AccountPolicyGate = accountGateOfBundle(b)
 	if idErr := checkAccountID(b.Nrep.AccountID); idErr != nil {
 		r.CrossChecks = append(r.CrossChecks, idErr.Error())
@@ -1950,6 +1958,7 @@ func printHumanReport(b *artifacts.AuditBundle, r *Report) {
 		printPolicyHistory(*r.PolicyHistory)
 	}
 	printAccount(r.AccountID, r.AccountPolicyGate, r.AccountPolicyHistory)
+	printBlockedAttempt(r.BlockedAttemptHash)
 	printDeclared(r.Declared)
 	printSignOffs(r.SignOffs, r.SignOffHistory)
 	printCopyStatement(r.CopyStatement)

@@ -27,7 +27,9 @@ const (
 	RunDeletionFormat = "verdifax.run-deletion.v1"
 	// RunDeletionFormatV2 is the format of a job step's tombstone whose job
 	// links say how the deleted run ended (ends). It hashes as v1 with the
-	// value of ends right after the job links, before the feed link.
+	// value of ends right after the job links, before the feed link; a
+	// deleted step that was sent again after a program refusal adds the
+	// labelled hash of that refusal after ends (round 71, N77).
 	RunDeletionFormatV2 = "verdifax.run-deletion.v2"
 	// The values of ends: a completed run (its record), a refused or halted
 	// run (its receipt), and a run that ended in a failure receipt.
@@ -371,8 +373,9 @@ type RunDeletion struct {
 	StepID string `json:"step_id,omitempty"`
 	// JobLinks (round 61) are the deleted record's own job links, when it
 	// was a job step and was deleted since the server release that came
-	// with verdifax-verify v0.34.0: the records it followed and whether it
-	// closed the job. A job stays checkable through the tombstone; a
+	// with verdifax-verify v0.34.0: the records it followed, whether it
+	// closed the job and, since round 71, the program refusal its step was
+	// sent again after. A job stays checkable through the tombstone; a
 	// tombstone written before carries none and cannot vouch for links.
 	JobLinks *DeletedJobLinks `json:"job_links,omitempty"`
 	// LogEntries are the public-log entries of the deleted record, in
@@ -389,8 +392,9 @@ type RunDeletion struct {
 }
 
 // DeletedJobLinks are a deleted job step's own links, as its job link held
-// them: the records it followed, its links to other accounts' records, and
-// whether it was the job's final step.
+// them: the records it followed, its links to other accounts' records,
+// whether it was the job's final step and, when its step was sent again
+// after a program refusal, that refusal's hash.
 type DeletedJobLinks struct {
 	PreviousRecordHashes []string `json:"previous_record_hashes,omitempty"`
 	ExternalPrevious     []string `json:"external_previous,omitempty"`
@@ -401,6 +405,12 @@ type DeletedJobLinks struct {
 	// job is checked through a deleted step as through the live one. Empty
 	// on a v1 tombstone.
 	Ends string `json:"ends,omitempty"`
+	// BlockedAttemptHash (round 71, N77) is the deleted run's own
+	// blocked_attempt_hash: the program refusal its step was sent again
+	// after. A deleted step keeps it, so the refusal cannot be left out of a
+	// job folder by deleting the run that followed it. Only a v2 tombstone
+	// carries it.
+	BlockedAttemptHash string `json:"blocked_attempt_hash,omitempty"`
 }
 
 // fields are the links' values as they join the tombstone's hash, after a
@@ -416,6 +426,11 @@ func (l *DeletedJobLinks) fields() []string {
 	// tombstone has none, so it hashes exactly as before.
 	if l.Ends != "" {
 		out = append(out, l.Ends)
+	}
+	// The refusal the deleted step was sent again after joins under its
+	// label, only when present, so a tombstone without one hashes as before.
+	if l.BlockedAttemptHash != "" {
+		out = append(out, blockedAttemptLabel, l.BlockedAttemptHash)
 	}
 	return out
 }
@@ -482,6 +497,9 @@ func (d *RunDeletion) Validate() error {
 		}
 		if err := validateHashList("external_previous", l.ExternalPrevious, MaxJobExternal); err != nil {
 			return errors.New("run deletion: " + err.Error())
+		}
+		if l.BlockedAttemptHash != "" && (l.Ends == "" || !jobHashPattern.MatchString(l.BlockedAttemptHash)) {
+			return errors.New("run deletion: blocked_attempt_hash must be 64 lowercase hex characters, on a tombstone that says how the run ended")
 		}
 	}
 	if sigErr := d.OwnerSignature.Check(d.DecidedBy, d.Signal.Account, SignalRunDeleted, d.DeletionSubject()); sigErr != nil {

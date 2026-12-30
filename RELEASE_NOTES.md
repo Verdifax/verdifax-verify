@@ -2,6 +2,39 @@
 
 Newest first. The [README](./README.md) describes the current release.
 
+### v0.53.0: a refusal that was sent again cannot be left out of its job
+
+- A job step sent again after the account's program check refused it
+  now seals that refusal. The Verdifax API writes the refusal's receipt
+  hash into the new run's job block as `blocked_attempt_hash`, whatever
+  the request named as its previous records, and a request cannot send
+  the field. A second refusal names the first the same way, and the
+  tombstone of a deleted step keeps the field.
+- `--job` fails a folder that lacks a refusal one of its records names:
+  `a blocked attempt was left out of this job`. It also fails a folder
+  in which the named file is not a verified program refusal of the same
+  job and step. In v0.52.0 a refusal the later run did not name as a
+  previous record could be removed from the folder and the job still
+  read COMPLETE.
+- A record or receipt checked alone prints `Sent again after:` with the
+  refusal's hash, `blocked_attempt_hash` in `--json`.
+- The field is inside the hash of the record's job section, of a
+  receipt's context and of a run-deletion tombstone, under its own
+  label, only when present. It is no part of what a request signature
+  signs. Every record, receipt and tombstone without it hashes as
+  before.
+- An earlier release refuses a record, receipt or tombstone that holds
+  `blocked_attempt_hash`, since it does not know the field. A step sent
+  again before the server release that came with this one carries no
+  such field, and its job is read as v0.52.0 reads it.
+- Two refusals are named by no later run, so `--job` cannot tell that
+  one is missing: a refusal under another API key of the same account
+  that used the same `job_id`, which is another job, and a refusal
+  sealed after its request's 10 minute claim on the step had lapsed and
+  another request had taken the step. Both are in the account's feed.
+- The retraction note in `go.mod` for v0.1.0 through v0.17.1 now says to
+  use the latest release.
+
 ### v0.52.0: a program refusal can be followed by its retry, and rules at seal on every ending
 
 - A job folder may hold a step the account's program check refused

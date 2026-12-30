@@ -1374,6 +1374,32 @@ the step appears twice. A tombstone does not say which check refused a
 deleted run, so any deleted refused or halted run may share its step id with
 a later run; that job has a deleted step, so it is never COMPLETE.
 
+Since v0.53.0 a refusal whose step was sent again cannot be left out of the
+job. When the Verdifax API admits a step sent again after a program refusal,
+it seals the refusal's receipt hash in the new run's job block as
+`blocked_attempt_hash`, whether or not the request named the refusal as a
+previous record. A request cannot send the field. A second refusal names the
+first the same way, and a deleted step's tombstone keeps the field. `--job`
+fails a folder that lacks a refusal one of its records names (`a blocked
+attempt was left out of this job`), and fails one in which the named file is
+not a verified program refusal of the same step. A record or receipt checked
+alone prints `Sent again after:` with the hash (`blocked_attempt_hash` in
+JSON). The field is inside the hash of the record's job section, of a
+receipt's context and of a tombstone, under its own label, and is no part of
+what a request signature signs. v0.52.0 and earlier refuse a record, receipt
+or tombstone that carries it, since they do not know the field. A step sent
+again before the server release that came with v0.53.0 carries no such
+field: for that job, `--job` holds the refusal in the folder only when the
+later run named it as a previous record, as v0.52.0 does.
+
+The API states a refusal for the job it holds, and a job belongs to one API
+key. Two refusals are therefore named by no later run. One is a refusal under
+another key of the same account that used the same `job_id`: that is another
+job, and `--job` given both lists it as a blocked attempt. The other is a
+refusal sealed after its request's 10 minute claim on the step had lapsed and
+another request had taken the step. `--job` cannot tell that either is
+missing. Both are in the account's feed.
+
 Since v0.34.0 a step whose record was deleted is given as its tombstone: the
 run-deletion record (`verdifax.run-deletion.v1`, or `.v2` from v0.46.0 on) from the account
 feed's `run.deleted` event, saved as a `.json` file beside the step records. The tombstone must
@@ -1400,7 +1426,9 @@ v0.46.0 holds no v1 tombstone to a time.
 
 A tombstone written since the server release that came with v0.34.0 also
 seals the deleted step's own job links (`job_links`: the records it followed,
-its links to other accounts' records, and whether it closed the job). The
+its links to other accounts' records, whether it closed the job and, from
+v0.53.0's server release on, the `blocked_attempt_hash` of a step that was
+sent again after a program refusal). The
 verifier checks them as it checks a present step's: each link must land on a
 record or a tombstone in the folder, or be an external link, a deleted final
 step counts as the step that closes the job, and a step followed only by a

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/Verdifax/verdifax-verify/internal/artifacts"
@@ -14,6 +15,16 @@ import (
 // What it had followed still has to be followed: by the later run, or through
 // the refusal when the later run follows that. So a retry cannot hide a
 // dropped branch. The server holds the same rule when it admits a step.
+//
+// Round 71, N77. A later attempt need not name the refusal as a previous
+// record, so a refusal the later run did not follow could be left out of the
+// folder and the job still read complete. Since the server release that came
+// with v0.53.0, the server states the refusal itself: the job block of a step
+// sent again seals the refusal's hash as blocked_attempt_hash, and a deleted
+// step's tombstone keeps it. Each refusal names the one before it the same
+// way. A folder that lacks a refusal one of its records names is not the
+// whole job, and fails. A record sealed before that release names none and
+// reads as it did.
 
 // BlockedAttempt is a program refusal whose step was sent again.
 type BlockedAttempt struct {
@@ -126,4 +137,65 @@ func followThroughBlocked(aside []jobRecord, followed map[string]bool) {
 			done[i], again = true, true
 		}
 	}
+}
+
+// blockedAttemptOf is the refusal a record's step was sent again after, as
+// its job block or its tombstone seals it, or "" when it names none.
+func blockedAttemptOf(r jobRecord) string {
+	switch {
+	case r.Tombstone != nil:
+		if r.Tombstone.JobLinks != nil {
+			return r.Tombstone.JobLinks.BlockedAttemptHash
+		}
+	case r.Job != nil:
+		return r.Job.BlockedAttemptHash
+	}
+	return ""
+}
+
+// checkNamedAttempts holds the folder to every refusal one of its verified
+// records names: the refusal must be here, verified (or shown by its
+// tombstone), and be a program refusal of the same job and step.
+func checkNamedAttempts(records []jobRecord, jobID string, add func(string, ...any)) {
+	byHash := map[string]jobRecord{}
+	for _, r := range records {
+		if r.Hash == "" {
+			continue
+		}
+		// A copy that verifies wins over one that does not.
+		if held, seen := byHash[r.Hash]; !seen || (held.Reason != "" && r.Reason == "") {
+			byHash[r.Hash] = r
+		}
+	}
+	for _, r := range records {
+		named := blockedAttemptOf(r)
+		job, step, _ := placeOf(r)
+		if named == "" || r.Reason != "" || job != jobID {
+			continue
+		}
+		what := "step"
+		if r.Tombstone != nil {
+			what = "deleted step"
+		}
+		attempt, here := byHash[named]
+		if !here {
+			add("%s %q (%s) was sent again after a refusal of the program check that is not here (%s): a blocked attempt was left out of this job",
+				what, step, r.File, truncate(named, 16))
+			continue
+		}
+		attemptJob, attemptStep, _ := placeOf(attempt)
+		if !mayBeSentAgain(attempt) || attemptJob != jobID || attemptStep != step {
+			add("%s %q (%s) names %s as the refusal it was sent again after, and that file is not a verified program refusal of this step",
+				what, step, r.File, attempt.File)
+		}
+	}
+}
+
+// printBlockedAttempt tells the reader of one record or receipt that its job
+// step was sent again after a refusal, which the record alone cannot show.
+func printBlockedAttempt(hash string) {
+	if hash == "" {
+		return
+	}
+	fmt.Printf("  Sent again after: a refusal of the program check of the account, receipt hash %s. That refusal is part of this job; --job fails the folder of the job without it\n", hash)
 }

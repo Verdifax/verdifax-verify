@@ -18,6 +18,11 @@ package main
 // sealed cannot vouch for them: a job that would need it to fails. A job with
 // a deleted step is never COMPLETE: it reads COMPLETE_EXCEPT_DELETED, exit 3
 // unless --allow-partial.
+//
+// Rounds 70 and 71: a refusal of the account's program check whose step was
+// sent again is a blocked attempt of that step, listed beside the run that
+// followed, and a folder that lacks a refusal one of its records names in
+// blocked_attempt_hash fails (jobretry.go).
 
 import (
 	"encoding/json"
@@ -469,6 +474,7 @@ func checkJobMap(records []jobRecord) JobReport {
 		}
 	}
 	steps, aside := setAsideBlocked(records, report.JobID)
+	checkNamedAttempts(records, report.JobID, add)
 	idx := indexJob(steps, report.JobID, external, add)
 	signers := map[string]bool{}
 	attempts := map[string]bool{}

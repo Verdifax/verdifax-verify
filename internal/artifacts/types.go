@@ -686,7 +686,9 @@ func (n NrepSection) SectionHash() string {
 		fields = append(fields, n.RequestSignature.fields()...)
 	}
 	if n.Job != nil {
-		fields = append(fields, n.Job.fields()...)
+		// Round 71, N77: with the refusal the step was sent again after,
+		// under its label, only when the server stated one.
+		fields = append(fields, n.Job.SealedFields()...)
 	}
 	if n.AccountID != "" {
 		fields = append(fields, "account", n.AccountID)

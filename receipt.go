@@ -79,6 +79,9 @@ type ReceiptReport struct {
 	AccountID            string              `json:"account_id,omitempty"`
 	AccountPolicyGate    *PolicyGateCheck    `json:"account_policy_gate,omitempty"`
 	AccountPolicyHistory *PolicyHistoryCheck `json:"account_policy_history,omitempty"`
+	// BlockedAttemptHash (v0.53.0), as on an allowed run's report: the
+	// refusal this receipt's job step was sent again after.
+	BlockedAttemptHash string `json:"blocked_attempt_hash,omitempty"`
 	// AIReview is what this tool found about an AI review halt receipt's
 	// review block (v0.27.0), or nil when it carries none.
 	AIReview *AIReviewCheck `json:"ai_review,omitempty"`
@@ -427,6 +430,9 @@ func verifyReceiptDocumentWith(d *artifacts.ReceiptDocument, opts receiptOptions
 			return failEntry("the policy decision of the receipt fails: %s", rep.PolicyGate.Reason)
 		}
 		rep.AccountID = d.ReceiptContext.AccountID
+		if d.ReceiptContext.Job != nil {
+			rep.BlockedAttemptHash = d.ReceiptContext.Job.BlockedAttemptHash
+		}
 		if idErr := checkAccountID(rep.AccountID); idErr != nil {
 			return failEntry("%v", idErr)
 		}
@@ -624,6 +630,7 @@ func printReceiptReport(r *ReceiptReport) {
 		printPolicyHistory(*r.PolicyHistory)
 	}
 	printAccount(r.AccountID, r.AccountPolicyGate, r.AccountPolicyHistory)
+	printBlockedAttempt(r.BlockedAttemptHash)
 	printDeclared(r.Declared)
 	if r.ActivationHash != "" {
 		fmt.Printf("  %-18s%s, the policy change this receipt seals as the one in force\n", "Rule in force:", truncate(r.ActivationHash, 16))
